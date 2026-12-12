@@ -3,13 +3,13 @@
 //! In particular, no answer is logged, dumped, or sent to Android.
 
 use super::*;
-use skyward_ui::app::{Answer, Change, Prompt};
+use skyward_ui::app::{AccessMethod, Answer, Prompt};
 use skyward_ui::settings::Settings;
 
 /// Passed by value into the regular pages. There is no saved session.
 pub struct Granted {
     pub(super) settings: Kept,
-    pub(super) protected: bool,
+    pub(super) method: AccessMethod,
 }
 
 /// A restarted recovery can inherit a live port. Close it before reading
@@ -25,8 +25,8 @@ pub fn guard(cfg: &DeviceConfig, font: &Path, mono: &Path) -> Result<Granted> {
     }
     let lock = settings::read_access();
     let kept = settings::read()?;
-    let protected = !matches!(&lock, Ok(lock) if lock.kind().is_none());
-    if protected {
+    let method = lock.as_ref().ok().map(crate::access::method);
+    if method != Some(AccessMethod::Off) {
         let fonts = Fonts::load(font, 0, mono)?;
         let mut surface = open_surface()?;
         let (w, h) = surface.size();
@@ -52,12 +52,13 @@ pub fn guard(cfg: &DeviceConfig, font: &Path, mono: &Path) -> Result<Granted> {
             }
         }
     }
+    let method = method.context("recovery lock unavailable")?;
     skyward_sys::usb::set_adb(kept.adb());
-    Ok(Granted { settings: kept, protected })
+    Ok(Granted { settings: kept, method })
 }
 
 impl Pages<'_> {
-    pub(super) fn change_access(&mut self, change: Change) -> Result<()> {
+    pub(super) fn change_access(&mut self, change: AccessMethod) -> Result<()> {
         let settings = self.app.settings();
         let mut panel = Panel {
             surface: &mut self.surface,
@@ -72,7 +73,7 @@ impl Pages<'_> {
         let now = monotonic_ms();
         self.app.refresh();
         match result {
-            Ok(true) => self.app.access_saved(change != Change::Off, now),
+            Ok(true) => self.app.access_saved(change, now),
             Ok(false) => {}
             Err(e) => {
                 skyward_sys::kmsg(&format!("changing the recovery lock failed: {e:#}"))?;
@@ -94,7 +95,7 @@ struct Panel<'a> {
 }
 
 impl Panel<'_> {
-    fn run(&mut self, lock: skyward_crypto::access::Lock, change: Option<Change>) -> Result<bool> {
+    fn run(&mut self, lock: skyward_crypto::access::Lock, change: Option<AccessMethod>) -> Result<bool> {
         crate::access::run(lock, change, |prompt, keys, wrong, delay| self.ask(prompt, keys, wrong, delay), settings::write_access)
     }
 

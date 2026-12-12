@@ -5,10 +5,24 @@ use super::*;
 use zeroize::{Zeroize, Zeroizing};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Change {
-    Pin,
-    Pattern,
+pub enum AccessMethod {
     Off,
+    Pin,
+    Password,
+    Pattern,
+}
+
+impl AccessMethod {
+    pub const ALL: [Self; 4] = [Self::Off, Self::Pin, Self::Password, Self::Pattern];
+
+    pub fn label(self) -> Text {
+        match self {
+            Self::Off => texts::access::NONE,
+            Self::Pin => texts::access::PIN,
+            Self::Password => texts::access::PASSWORD,
+            Self::Pattern => texts::access::PATTERN,
+        }
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -16,6 +30,7 @@ pub enum Prompt {
     Start,
     Current,
     New,
+    Invalid,
     Repeat,
     Unreadable,
 }
@@ -28,6 +43,12 @@ pub struct Access {
 }
 
 impl Access {
+    /// Allow one extra character to reject, rather than silently
+    /// truncate, an answer longer than the limit.
+    pub fn capacity(self) -> usize {
+        if self.keys == Keys::Letters { 33 } else { 17 }
+    }
+
     pub fn at_start(self) -> bool {
         matches!(self.prompt, Prompt::Start | Prompt::Unreadable)
     }
@@ -41,8 +62,11 @@ impl Access {
         match self.prompt {
             Prompt::Start => UNLOCK,
             Prompt::Current => CURRENT,
-            Prompt::New if self.keys == Keys::Pattern => NEW_PATTERN,
-            Prompt::New => NEW_PIN,
+            Prompt::New | Prompt::Invalid => match self.keys {
+                Keys::Digits => NEW_PIN,
+                Keys::Letters => NEW_PASSWORD,
+                Keys::Pattern => NEW_PATTERN,
+            },
             Prompt::Repeat => REPEAT,
             Prompt::Unreadable => FAILED,
         }
@@ -66,8 +90,9 @@ impl App {
         // Leave room for the keypad on short landscape panels too.
         let density = density.min(h as f32 / 680.0).min(w as f32 / 360.0);
         let mut app = Self::new(Screen::Decrypt, w, h, density);
-        app.state.access = Some(Access { prompt, keys, checking: false });
-        app.state.code = String::with_capacity(17);
+        let access = Access { prompt, keys, checking: false };
+        app.state.access = Some(access);
+        app.state.code = String::with_capacity(access.capacity());
         app.state.pattern = Vec::with_capacity(9);
         app
     }
@@ -78,9 +103,9 @@ impl App {
         self.refresh();
     }
 
-    pub fn access_saved(&mut self, enabled: bool, now: u64) {
+    pub fn access_saved(&mut self, method: AccessMethod, now: u64) {
         self.stir(now);
-        self.state.access_enabled = enabled;
+        self.state.access_method = method;
         self.refresh();
         self.say(self.state.lang.pick(texts::common::DONE), now);
     }
@@ -99,21 +124,61 @@ mod tests {
     fn protection_is_optional_and_survives_screen_sleep_without_a_new_prompt() {
         let (f, i) = (fonts(), info());
         let mut app = App::new(Screen::Settings, W, H, PPD);
-        let choices = |app: &mut App| {
-            app.whole_frame(&f, &i).hits.iter().filter_map(|hit| match hit.action {
-                Action::ChangeAccess(change) => Some(change),
-                _ => None,
-            }).collect::<Vec<_>>()
-        };
-        assert_eq!(choices(&mut app), [Change::Pin, Change::Pattern]);
-        app.access_saved(true, 0);
+        let hits = &app.whole_frame(&f, &i).hits;
+        let entry = Action::Open(Screen::RecoveryLock);
+        assert_eq!(hits.iter().filter(|hit| hit.action == entry).count(), 1);
+        assert!(!hits.iter().any(|hit| matches!(hit.action, Action::ChangeAccess(_))));
+        assert!(app.act(entry, 0).is_empty());
+        assert_eq!(app.screen(), Screen::RecoveryLock);
+        assert_eq!(app.state.access_method, AccessMethod::Off);
+        let choices: Vec<_> = app.frame(&f, &i).hits.iter().map(|hit| hit.action).collect();
+        assert_eq!(choices, AccessMethod::ALL.map(Action::ChangeAccess));
+        assert!(tap(&mut app, &f, &i, choices[0]).is_empty());
+        assert_eq!(tap(&mut app, &f, &i, choices[2]), [Effect::ChangeAccess(AccessMethod::Password)]);
+        assert_eq!(app.state.access_method, AccessMethod::Off, "nothing has been saved yet");
+        app.access_saved(AccessMethod::Password, 0);
         app.sleep(1);
         app.wake(2);
-        assert_eq!(app.screen(), Screen::Settings);
+        assert_eq!(app.screen(), Screen::RecoveryLock);
         assert!(app.state.access.is_none());
-        assert_eq!(choices(&mut app), [Change::Pin, Change::Pattern, Change::Off]);
-        app.access_saved(false, 3);
-        assert_eq!(choices(&mut app), [Change::Pin, Change::Pattern]);
+        assert_eq!(app.act(choices[0], 1000), [Effect::ChangeAccess(AccessMethod::Off)]);
+        assert_eq!(app.state.access_method, AccessMethod::Password);
+        app.access_saved(AccessMethod::Off, 1001);
+        app.key(Key::Back, 1002);
+        assert_eq!(app.screen(), Screen::Settings);
+        assert_eq!(app.state.access_method, AccessMethod::Off);
+    }
+
+    #[test]
+    fn the_password_keyboard_types_letters_numbers_spaces_and_symbols() {
+        let (f, i) = (fonts(), info());
+        let mut app = App::access(W, H, PPD, Prompt::New, Keys::Letters);
+        for cap in [
+            Cap::Shift, Cap::Char('a'), Cap::Char('b'), Cap::Space, Cap::Show(Layer::Digits),
+            Cap::Char('1'), Cap::Char('2'), Cap::Show(Layer::Symbols), Cap::Char('#'),
+        ] {
+            tap(&mut app, &f, &i, Action::Type(cap));
+        }
+        let effects = tap(&mut app, &f, &i, Action::Type(Cap::Enter));
+        assert!(matches!(&effects[..], [Effect::Answer(a)] if a.0.as_str() == "Ab 12#"));
+        assert!(app.state.code.is_empty());
+    }
+
+    #[test]
+    fn the_hardware_keys_can_enter_a_mixed_password() {
+        let (f, i) = (fonts(), info());
+        let mut app = App::access(W, H, PPD, Prompt::Start, Keys::Letters);
+        app.touchscreen_missing();
+        let mut effects = Vec::new();
+        for cap in [
+            Cap::Char('a'), Cap::Char('b'), Cap::Show(Layer::Digits), Cap::Char('1'),
+            Cap::Char('2'), Cap::Char('3'), Cap::Char('4'), Cap::Enter,
+        ] {
+            app.frame(&f, &i);
+            light_on(&mut app, &f, &i, Stop::Hit(Action::Type(cap)));
+            effects.extend(press(&mut app, Key::Power, 0));
+        }
+        assert!(matches!(&effects[..], [Effect::Answer(a)] if a.0.as_str() == "ab1234"));
     }
 
     #[test]

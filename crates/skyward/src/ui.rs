@@ -1507,7 +1507,7 @@ impl<'a> Pages<'a> {
             }
         };
         app.take_settings(kept.held(), named);
-        app.state.access_enabled = granted.protected;
+        app.state.access_method = granted.method;
         for what in missing {
             app.started_without(what);
         }

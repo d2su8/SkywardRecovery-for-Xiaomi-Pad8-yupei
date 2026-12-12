@@ -115,6 +115,8 @@ pub enum Screen {
     Specs,
     /// How long the screen stays on with nothing touched.
     ScreenOff,
+    /// How entry to the recovery is protected.
+    RecoveryLock,
     /// Finding a feature or partition by name, typed on the screen's own
     /// keyboard.
     Search,
@@ -267,7 +269,7 @@ pub enum Confirm {
 /// What a control does when touched.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Action {
-    ChangeAccess(Change),
+    ChangeAccess(AccessMethod),
     LeaveAccess,
     Open(Screen),
     /// Leave the decrypt page for the page it was opened from; the page
@@ -513,7 +515,7 @@ pub enum Shot {
 /// Work the runtime carries out on the UI's behalf.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Effect {
-    ChangeAccess(Change),
+    ChangeAccess(AccessMethod),
     LeaveAccess,
     Answer(Answer),
     Reboot(Target),

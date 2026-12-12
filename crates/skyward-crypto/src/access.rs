@@ -11,6 +11,7 @@ use zeroize::Zeroizing;
 #[serde(rename_all = "lowercase")]
 pub enum Kind {
     Pin,
+    Password,
     Pattern,
 }
 
@@ -20,6 +21,12 @@ impl Kind {
     pub fn accepts(self, code: &str) -> bool {
         match self {
             Self::Pin => (4..=16).contains(&code.len()) && code.bytes().all(|b| b.is_ascii_digit()),
+            // Only characters the recovery keyboard can enter. Spaces
+            // and case are significant, including at either end.
+            Self::Password => (6..=32).contains(&code.len())
+                && code.bytes().all(|b| (b' '..=b'~').contains(&b))
+                && code.bytes().any(|b| b.is_ascii_alphabetic())
+                && code.bytes().any(|b| b.is_ascii_digit()),
             Self::Pattern => (4..=9).contains(&code.len()) && code.bytes().enumerate().all(|(i, b)| {
                 (b'1'..=b'9').contains(&b) && !code.as_bytes()[..i].contains(&b)
             }),
@@ -93,12 +100,13 @@ impl Lock {
 }
 
 fn derive(kind: Kind, salt: &[u8; 16], code: &str) -> Result<Zeroizing<[u8; 32]>> {
-    // scrypt with a 64 MiB working set. Domain separate the two controls
+    // scrypt with a 64 MiB working set. Domain separate the controls
     // even if the digits they send happen to coincide.
     let mut domain = [0; 17];
     domain[0] = match kind {
         Kind::Pin => 1,
         Kind::Pattern => 2,
+        Kind::Password => 3,
     };
     domain[1..].copy_from_slice(salt);
     let mut out = Zeroizing::new([0; 32]);
@@ -120,6 +128,15 @@ mod tests {
         assert!(Kind::Pattern.accepts("123698745"));
         for bad in ["123", "1123", "0123", "1234a"] {
             assert!(!Kind::Pattern.accepts(bad));
+        }
+    }
+
+    #[test]
+    fn passwords_require_both_letters_and_digits_and_fit_the_keyboard() {
+        assert!(Kind::Password.accepts(" A1!b "));
+        assert!(Kind::Password.accepts(&"a1".repeat(16)));
+        for bad in ["123456", "abcdef", "abc12", "a12345\n", "a12345é", &"a1".repeat(17)] {
+            assert!(!Kind::Password.accepts(bad));
         }
     }
 

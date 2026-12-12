@@ -2408,7 +2408,7 @@ pub fn code_dots(c: &mut Canvas, t: &Theme, cx: f32, cy: f32, typed: usize) {
     let pitch = m.dp(26.0).min((m.w as f32 - m.dp(48.0)) / gaps.max(1.0));
     let left = cx - gaps * pitch / 2.0;
     for i in 0..typed {
-        c.fill_circle(left + i as f32 * pitch, cy, m.dp(7.0), t.pal.accent);
+        c.fill_circle(left + i as f32 * pitch, cy, m.dp(7.0).min(pitch * 0.4), t.pal.accent);
     }
 }
 

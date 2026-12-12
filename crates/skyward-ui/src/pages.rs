@@ -1,5 +1,5 @@
 use crate::app::{
-    Action, BackupAt, BackupEnd, BackupField, BackupJob, Check, ClashChoice, Confirm, Damage, Data, Dock, DownloadEnd, EraseStop, Field, FileKind,
+    AccessMethod, Action, BackupAt, BackupEnd, BackupField, BackupJob, Check, ClashChoice, Confirm, Damage, Data, Dock, DownloadEnd, EraseStop, Field, FileKind,
     FileOp, FileTask, Fold, Folder, Frame, FsAction, FsChoice, FsRow, Have, HeroArt, Hit, Install, JobEnd, Keep, Keys, LeftOut, LeftOutWhy, Log,
     Menu, Missing, Part, Pick, Place, Region, Rows,
     Screen, SkywardCheck, SkywardEnd, SkywardJob, SkywardStage, Slider, Source, State, Switch, SystemsWork, Target, UsbDrive, UsbLink, Wipe,
@@ -77,6 +77,7 @@ pub fn render(screen: Screen, cx: &Ctx) -> Frame {
         Screen::About => about(cx),
         Screen::Specs => specs(cx),
         Screen::ScreenOff => screen_off(cx),
+        Screen::RecoveryLock => recovery_lock(cx),
         Screen::Search => search(cx),
         Screen::Backup => backup(cx),
         Screen::Restore => restore(cx),
@@ -388,8 +389,9 @@ pub fn settings(cx: &Ctx) -> Frame {
     let general = widgets::list(&mut c, t, f, y, &[
         Row::new(l.pick(texts::page::LANGUAGE)).icon(BLUE, Icon::Globe).trail(Trail::Value(l.name())),
         Row::new(l.pick(texts::page::TIME_ZONE)).icon(ORANGE, Icon::Clock).trail(Trail::Value(s.zone_name())),
+        Row::new(l.pick(texts::access::TITLE)).icon(GREEN, Icon::Lock).trail(Trail::Value(l.pick(s.access_method.label()))),
     ]);
-    out.extend(hits(&general.rows, &[Action::Open(Screen::Language), Action::Open(Screen::TimeZone)]));
+    out.extend(hits(&general.rows, &[Action::Open(Screen::Language), Action::Open(Screen::TimeZone), Action::Open(Screen::RecoveryLock)]));
     y = widgets::section(&mut c, t, f, general.bottom, "USB");
     let usb = widgets::list(&mut c, t, f, y, &[Row::new(l.pick(texts::settings::FILE_TRANSFER)).icon(BLUE, Icon::Usb).trail(Trail::Switch(s.file_transfer))]);
     out.extend(hits(&usb.rows, &[Action::Toggle(Switch::FileTransfer)]));
@@ -397,20 +399,6 @@ pub fn settings(cx: &Ctx) -> Frame {
     let adb = widgets::list(&mut c, t, f, y + t.m.card_gap, &[Row::new(l.pick(texts::settings::ADB)).icon(GREEN, Icon::Terminal).trail(Trail::Switch(s.adb))]);
     out.extend(hits(&adb.rows, &[Action::Toggle(Switch::Adb)]));
     y = widgets::footnote(&mut c, t, f, adb.bottom, l.pick(texts::settings::ADB_NOTE));
-    use crate::app::Change;
-    use texts::access;
-    let status = l.pick(if s.access_enabled { access::ON } else { access::OFF });
-    let title = format!("{} · {status}", l.pick(access::TITLE));
-    y = widgets::section(&mut c, t, f, y, &title);
-    let mut rows = vec![Row::new(l.pick(access::PIN)), Row::new(l.pick(access::PATTERN))];
-    let mut actions = vec![Action::ChangeAccess(Change::Pin), Action::ChangeAccess(Change::Pattern)];
-    if s.access_enabled {
-        rows.push(Row::new(l.pick(access::DISABLE)));
-        actions.push(Action::ChangeAccess(Change::Off));
-    }
-    let lock = widgets::list(&mut c, t, f, y, &rows);
-    out.extend(hits(&lock.rows, &actions));
-    y = widgets::footnote(&mut c, t, f, lock.bottom, l.pick(access::NOTE));
     y = widgets::section(&mut c, t, f, y, l.pick(texts::settings::DEBUGGING));
     let debug = widgets::list(&mut c, t, f, y, &[Row::new(l.pick(texts::page::TERMINAL)).icon(SLATE, Icon::Terminal)]);
     out.extend(hits(&debug.rows, &[Action::Open(Screen::Terminal)]));
@@ -442,6 +430,18 @@ fn skyward_value(cx: &Ctx) -> Option<&'static str> {
         (Some(n), _) if n.newer && n.build.is_some() => Some(l.pick(texts::update::NEW_VERSION)),
         _ => None,
     }
+}
+
+/// The check marks the method saved on disk until a change succeeds.
+fn recovery_lock(cx: &Ctx) -> Frame {
+    let (t, f, s, l) = (cx.t, cx.f, cx.state, cx.state.lang);
+    let mut c = page(cx);
+    let top = t.m.content_top;
+    let rows = AccessMethod::ALL.map(|method| Row::new(l.pick(method.label())).trail(Trail::Check(s.access_method == method)));
+    let choices = widgets::list(&mut c, t, f, top, &rows);
+    let actions = AccessMethod::ALL.map(Action::ChangeAccess);
+    widgets::footnote(&mut c, t, f, choices.bottom, l.pick(texts::access::NOTE));
+    Frame::new(t, c, hits(&choices.rows, &actions), l.pick(texts::access::TITLE), top)
 }
 
 /// How long the screen stays on with nothing touched, opened from the
@@ -778,6 +778,7 @@ fn code(cx: &Ctx, mut c: Canvas, user: u32, keys: Keys, checking: bool) -> Frame
     let (note, ink) = match s.turned_down {
         _ if checking => (l.pick(texts::decrypt::CHECKING).to_string(), t.pal.subtitle),
         None => (l.pick(s.access.map_or(texts::decrypt::TO_SEE_FILES, |a| a.note())).to_string(), t.pal.subtitle),
+        Some(TurnedDown::Wrong) if let Some(a) = s.access && a.prompt == crate::app::Prompt::Invalid => (l.pick(a.note()).to_string(), t.pal.danger),
         Some(TurnedDown::Wrong) if s.access.is_some_and(|a| a.prompt == crate::app::Prompt::New) => (l.pick(texts::access::MISMATCH).to_string(), t.pal.danger),
         Some(TurnedDown::Wrong) if keys == Keys::Pattern => (l.pick(texts::decrypt::WRONG_PATTERN).to_string(), t.pal.danger),
         Some(TurnedDown::Wrong) => (l.pick(texts::decrypt::WRONG_PASSWORD).to_string(), t.pal.danger),
@@ -792,7 +793,8 @@ fn code(cx: &Ctx, mut c: Canvas, user: u32, keys: Keys, checking: bool) -> Frame
     let bottom = match keys {
         Keys::Letters => {
             let top = m.h as f32 - widgets::keyboard_height(t);
-            let caps = widgets::keyboard(&mut c, t, f, l, top, s.layer, &s.keys_held(), l.pick(texts::page::DECRYPT));
+            let enter = if s.access.is_some() { texts::common::DONE } else { texts::page::DECRYPT };
+            let caps = widgets::keyboard(&mut c, t, f, l, top, s.layer, &s.keys_held(), l.pick(enter));
             if takes {
                 out.extend(caps.into_iter().map(|(rect, cap)| Hit { rect, action: Action::Type(cap) }));
             }

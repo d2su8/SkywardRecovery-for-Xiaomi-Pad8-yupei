@@ -10,6 +10,7 @@ impl App {
             return Vec::new();
         }
         match action {
+            Action::ChangeAccess(AccessMethod::Off) if self.state.access_method == AccessMethod::Off => {}
             Action::ChangeAccess(change) => return vec![Effect::ChangeAccess(change)],
             Action::LeaveAccess => return vec![Effect::LeaveAccess],
             Action::Open(s) => {
@@ -709,9 +710,7 @@ impl App {
     fn typed(&mut self, ch: Option<char>) {
         if self.screen() == Screen::Decrypt {
             match ch {
-                // Keep an extra digit so a too-long PIN cannot silently
-                // submit its first sixteen digits.
-                Some(_) if self.state.access.is_some() && self.state.code.len() >= 17 => {}
+                Some(_) if self.state.access.is_some_and(|access| self.state.code.len() >= access.capacity()) => {}
                 Some(ch) => self.state.code.push(ch),
                 None => {
                     self.state.code.pop();

@@ -25,13 +25,22 @@ How a second system is packaged and started is in
 
 ### Recovery lock
 
-The lock is off by default. In Settings, choose **Set PIN** (4 to 16 digits)
-or **Set pattern** (at least four dots) and enter it twice. Changing it or
-turning it off takes the current PIN or pattern. It is independent of Android's
+Open **Settings → General → Recovery lock** to choose a method.
+
+- **None** turns off protection and is the default.
+- **PIN** accepts 4 to 16 digits, including leading zeros.
+- **Password** accepts 6 to 32 characters with at least one English letter and
+  one digit. Uppercase and lowercase letters differ. Spaces and symbols on
+  the recovery keyboard are allowed.
+- **Pattern** connects at least four dots on the grid.
+
+Enter a new credential twice to save it. Select the current method again to
+change the credential. Changing methods or turning protection off also
+requires the current credential. The recovery lock is independent of Android's
 screen lock. Turning the screen off leaves an unlocked session open.
 
-Each time Skyward starts, it asks before enabling USB services or handling
-system requests, including unattended updates and wipes. Five failed attempts
+When protection is on, Skyward asks at startup before enabling USB services
+or handling system requests, including unattended updates and wipes. Five failed attempts
 start a 30-second delay. Further failures double it up to eight minutes.
 Restarting repeats the delay. There is no master password.
 
