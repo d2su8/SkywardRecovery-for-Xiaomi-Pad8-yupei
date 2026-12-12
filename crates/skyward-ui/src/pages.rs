@@ -397,6 +397,20 @@ pub fn settings(cx: &Ctx) -> Frame {
     let adb = widgets::list(&mut c, t, f, y + t.m.card_gap, &[Row::new(l.pick(texts::settings::ADB)).icon(GREEN, Icon::Terminal).trail(Trail::Switch(s.adb))]);
     out.extend(hits(&adb.rows, &[Action::Toggle(Switch::Adb)]));
     y = widgets::footnote(&mut c, t, f, adb.bottom, l.pick(texts::settings::ADB_NOTE));
+    use crate::app::Change;
+    use texts::access;
+    let status = l.pick(if s.access_enabled { access::ON } else { access::OFF });
+    let title = format!("{} · {status}", l.pick(access::TITLE));
+    y = widgets::section(&mut c, t, f, y, &title);
+    let mut rows = vec![Row::new(l.pick(access::PIN)), Row::new(l.pick(access::PATTERN))];
+    let mut actions = vec![Action::ChangeAccess(Change::Pin), Action::ChangeAccess(Change::Pattern)];
+    if s.access_enabled {
+        rows.push(Row::new(l.pick(access::DISABLE)));
+        actions.push(Action::ChangeAccess(Change::Off));
+    }
+    let lock = widgets::list(&mut c, t, f, y, &rows);
+    out.extend(hits(&lock.rows, &actions));
+    y = widgets::footnote(&mut c, t, f, lock.bottom, l.pick(access::NOTE));
     y = widgets::section(&mut c, t, f, y, l.pick(texts::settings::DEBUGGING));
     let debug = widgets::list(&mut c, t, f, y, &[Row::new(l.pick(texts::page::TERMINAL)).icon(SLATE, Icon::Terminal)]);
     out.extend(hits(&debug.rows, &[Action::Open(Screen::Terminal)]));
@@ -682,6 +696,12 @@ pub fn specs(cx: &Ctx) -> Frame {
 /// answered with, from the start.
 pub fn decrypt(cx: &Ctx) -> Frame {
     let (c, l) = (page(cx), cx.state.lang);
+    if let Some(access) = cx.state.access {
+        if access.prompt == crate::app::Prompt::Unreadable {
+            return data_status(cx, c, Icon::Lock, l.pick(texts::access::TITLE), Some(l.pick(access.note())), None);
+        }
+        return code(cx, c, 0, access.keys, access.checking);
+    }
     match &cx.state.data {
         Data::Locked { user, keys, checking } => code(cx, c, *user, *keys, *checking),
         Data::Closed | Data::Opening => data_status(
@@ -725,8 +745,12 @@ fn data_status(cx: &Ctx, mut c: Canvas, icon: Icon, title: &str, note: Option<&s
     }
     let leave_cy = m.h as f32 - m.dp(64.0);
     let leave = l.pick(if matches!(cx.state.data, Data::Open | Data::Erased) { texts::common::DONE } else { texts::decrypt::NOT_NOW });
+    let (leave, action) = match cx.state.access {
+        Some(access) => (l.pick(access.leave()), Action::LeaveAccess),
+        None => (leave, Action::Skip),
+    };
     c.text_center(&f.heading, leave, x, leave_cy, m.row_title_px, t.pal.accent);
-    out.push(Hit { rect: Rect::new(x - m.dp(80.0), leave_cy - m.dp(24.0), m.dp(160.0), m.dp(48.0)), action: Action::Skip });
+    out.push(Hit { rect: Rect::new(x - m.dp(80.0), leave_cy - m.dp(24.0), m.dp(160.0), m.dp(48.0)), action });
     Frame { header: false, ..Frame::new(t, c, out, l.pick(texts::page::DECRYPT), 0.0) }
 }
 
@@ -743,6 +767,7 @@ fn code(cx: &Ctx, mut c: Canvas, user: u32, keys: Keys, checking: bool) -> Frame
     let x = m.w as f32 / 2.0;
     let mut out = Vec::new();
     let title = match (keys == Keys::Pattern, user) {
+        _ if s.access.is_some() => l.pick(texts::access::TITLE).to_string(),
         (true, 0) => l.pick(texts::decrypt::DRAW_PATTERN).to_string(),
         (true, user) => texts::decrypt::draw_pattern_of(l, user),
         (false, 0) => l.pick(texts::decrypt::ENTER_LOCK).to_string(),
@@ -752,15 +777,17 @@ fn code(cx: &Ctx, mut c: Canvas, user: u32, keys: Keys, checking: bool) -> Frame
     let takes = !checking && !held_off;
     let (note, ink) = match s.turned_down {
         _ if checking => (l.pick(texts::decrypt::CHECKING).to_string(), t.pal.subtitle),
-        None => (l.pick(texts::decrypt::TO_SEE_FILES).to_string(), t.pal.subtitle),
+        None => (l.pick(s.access.map_or(texts::decrypt::TO_SEE_FILES, |a| a.note())).to_string(), t.pal.subtitle),
+        Some(TurnedDown::Wrong) if s.access.is_some_and(|a| a.prompt == crate::app::Prompt::New) => (l.pick(texts::access::MISMATCH).to_string(), t.pal.danger),
         Some(TurnedDown::Wrong) if keys == Keys::Pattern => (l.pick(texts::decrypt::WRONG_PATTERN).to_string(), t.pal.danger),
         Some(TurnedDown::Wrong) => (l.pick(texts::decrypt::WRONG_PASSWORD).to_string(), t.pal.danger),
         Some(TurnedDown::Later) => (l.pick(texts::decrypt::TRY_LATER).to_string(), t.pal.danger),
         Some(TurnedDown::Wait { left, .. }) => (texts::decrypt::retry_in(l, left), t.pal.danger),
     };
     let room = m.w as f32 - m.title_x * 2.0;
-    let more = widgets::centred(&mut c, &f.heading, &title, x, m.dp(130.0), m.dp(24.0), m.dp(TITLE_PITCH), t.pal.text, room);
-    widgets::centred(&mut c, &f.body, &note, x, m.dp(166.0) + more, m.sub_px, m.sub_pitch, ink, room);
+    let title_y = if s.access.is_some() { m.dp(130.0).min((m.h as f32 - widgets::keypad_height(t) - m.dp(200.0)).max(m.dp(54.0))) } else { m.dp(130.0) };
+    let more = widgets::centred(&mut c, &f.heading, &title, x, title_y, m.dp(24.0), m.dp(TITLE_PITCH), t.pal.text, room);
+    widgets::centred(&mut c, &f.body, &note, x, title_y + m.dp(36.0) + more, m.sub_px, m.sub_pitch, ink, room);
     let mut pattern = None;
     let bottom = match keys {
         Keys::Letters => {
@@ -775,11 +802,16 @@ fn code(cx: &Ctx, mut c: Canvas, user: u32, keys: Keys, checking: bool) -> Frame
             top
         }
         Keys::Pattern => {
-            let span = m.dp(300.0);
-            let cy = m.dp(300.0) + span / 2.0;
+            let (span, cy) = if s.access.is_some() {
+                let room = m.h as f32 - m.dp(120.0) - title_y - more - m.dp(88.0);
+                (m.dp(300.0).min(room).min(m.w as f32 - m.dp(68.0)), title_y + more + m.dp(88.0) + room / 2.0)
+            } else {
+                (m.dp(300.0), m.dp(450.0))
+            };
             widgets::pattern_lock(&mut c, t, x, cy, span, &s.pattern, s.turned_down.is_some());
             if takes {
-                out.push(Hit { rect: Rect::new(x - span, cy - span, span * 2.0, span * 2.0), action: Action::Pattern });
+                let hit = if s.access.is_some() { span / 2.0 + m.dp(widgets::PATTERN_REACH_DP) } else { span };
+                out.push(Hit { rect: Rect::new(x - hit, cy - hit, hit * 2.0, hit * 2.0), action: Action::Pattern });
                 pattern = Some((x, cy, span));
             }
             // A pattern turned down shows through until it is wiped; the
@@ -792,7 +824,8 @@ fn code(cx: &Ctx, mut c: Canvas, user: u32, keys: Keys, checking: bool) -> Frame
         }
         Keys::Digits => {
             let top = m.h as f32 - widgets::keypad_height(t);
-            let caps = widgets::keypad(&mut c, t, f, l, top, &s.keys_held());
+            let enter = if s.access.is_some() { texts::common::DONE } else { texts::keyboard::CONFIRM };
+            let caps = widgets::keypad(&mut c, t, f, l, top, &s.keys_held(), l.pick(enter));
             if takes {
                 out.extend(caps.into_iter().map(|(rect, cap)| Hit { rect, action: Action::Type(cap) }));
             }
@@ -808,8 +841,12 @@ fn code(cx: &Ctx, mut c: Canvas, user: u32, keys: Keys, checking: bool) -> Frame
         widgets::code_dots(&mut c, t, x, bottom - m.dp(92.0), s.code.chars().count());
     }
     let skip_cy = bottom - m.dp(34.0);
-    c.text_center(&f.heading, l.pick(texts::decrypt::NOT_NOW), x, skip_cy, m.row_title_px, t.pal.accent);
-    out.push(Hit { rect: Rect::new(x - m.dp(80.0), skip_cy - m.dp(24.0), m.dp(160.0), m.dp(48.0)), action: Action::Skip });
+    let (leave, action) = match s.access {
+        Some(access) => (access.leave(), Action::LeaveAccess),
+        None => (texts::decrypt::NOT_NOW, Action::Skip),
+    };
+    c.text_center(&f.heading, l.pick(leave), x, skip_cy, m.row_title_px, t.pal.accent);
+    out.push(Hit { rect: Rect::new(x - m.dp(80.0), skip_cy - m.dp(24.0), m.dp(160.0), m.dp(48.0)), action });
     Frame { header: false, pattern, ..Frame::new(t, c, out, l.pick(texts::page::DECRYPT), 0.0) }
 }
 

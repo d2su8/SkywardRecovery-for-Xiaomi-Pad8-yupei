@@ -23,6 +23,25 @@ Skyward is a recovery written in Rust, from scratch.
 How a second system is packaged and started is in
 [How dual boot works](#how-dual-boot-works).
 
+### Recovery lock
+
+The lock is off by default. In Settings, choose **Set PIN** (4 to 16 digits)
+or **Set pattern** (at least four dots) and enter it twice. Changing it or
+turning it off takes the current PIN or pattern. It is independent of Android's
+screen lock. Turning the screen off leaves an unlocked session open.
+
+Each time Skyward starts, it asks before enabling USB services or handling
+system requests, including unattended updates and wipes. Five failed attempts
+start a 30-second delay. Further failures double it up to eight minutes.
+Restarting repeats the delay. There is no master password.
+
+Skyward keeps a salted scrypt verifier in `/metadata/skyward/access.json`.
+If it cannot read the record or mount the partition, access stays blocked,
+even if the lock was never set. A missing file on a readable partition means
+the lock is off. Reformatting that partition removes it. Anyone able to
+replace the recovery or change the file can bypass the lock. Short PINs and
+patterns are vulnerable to offline guessing.
+
 ### Decryption
 
 ![Decrypt data with the screen lock](slides/en/out/03-decrypt.png)
@@ -163,7 +182,7 @@ Install page. With **Flash Skyward again** on, a system update or zip that write
 over the recovery partitions gets Skyward back in them.
 
 adb in Skyward is a root shell that needs no authorization on the phone: anyone
-with the phone and a cable can reach its storage while it is in recovery. **adb
+with the phone and a cable can reach its storage once recovery is unlocked. **adb
 debugging** in Settings turns it off, and it stays off across restarts until it is
 turned on again; `adb sideload`, file transfer and fastboot work either way.
 

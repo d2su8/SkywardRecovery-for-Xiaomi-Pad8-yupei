@@ -801,6 +801,22 @@ internal_storage = "Internal storage"
 free_of = "{free} free of {total}"
 total_unmounted = "{total} in all · data partition not mounted"
 
+[access]
+on = "On"
+off = "Off"
+mismatch = "Entries did not match. Start again."
+title = "Recovery lock"
+pin = "Set PIN"
+pattern = "Set pattern"
+disable = "Turn off lock"
+note = "Optional. Protects entry to recovery until you unlock it once per start. Separate from the Android screen lock."
+unlock = "Unlock to use recovery"
+current = "Enter your current recovery lock"
+new_pin = "Choose a PIN of 4–16 digits"
+new_pattern = "Join at least 4 dots"
+repeat = "Enter it again to confirm"
+failed = "Cannot read or save the recovery lock"
+
 [decrypt]
 data_partition = "Decrypt the data partition"
 reading_lock = "Reading the screen lock"

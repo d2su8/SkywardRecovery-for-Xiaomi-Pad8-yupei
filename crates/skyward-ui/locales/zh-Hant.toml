@@ -699,6 +699,22 @@ internal_storage = "內建儲存空間"
 free_of = "可用空間 {free} / 總容量 {total}"
 total_unmounted = "總容量 {total} · data 分割區未掛載"
 
+[access]
+on = "已開啟"
+off = "已關閉"
+mismatch = "兩次輸入不一致，請重新設定。"
+title = "Recovery 存取保護"
+pin = "設定數字密碼"
+pattern = "設定圖形密碼"
+disable = "關閉存取保護"
+note = "可自由選用。啟用後，每次啟動 Recovery 只需驗證一次。此密碼與系統鎖定畫面密碼各自獨立。"
+unlock = "請輸入 Recovery 密碼"
+current = "請輸入目前的 Recovery 密碼"
+new_pin = "請設定 4 至 16 位數字密碼"
+new_pattern = "請至少連接 4 個點"
+repeat = "請再次輸入以確認"
+failed = "無法讀取或儲存 Recovery 密碼"
+
 [decrypt]
 data_partition = "解密 data 分割區"
 reading_lock = "正在讀取螢幕鎖定方式"

@@ -37,6 +37,7 @@ use skyward_vab::{BootSlots, Hold, Slot, SnapshotState, Standing};
 use std::borrow::Cow;
 use std::collections::BTreeSet;
 
+mod access;
 mod act;
 mod backup;
 mod brightness;
@@ -71,6 +72,7 @@ mod wlan;
 
 pub use backup::*;
 pub use brightness::*;
+pub use access::*;
 pub use decrypt::*;
 pub use entry::*;
 pub use filesystem::*;
@@ -265,6 +267,8 @@ pub enum Confirm {
 /// What a control does when touched.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Action {
+    ChangeAccess(Change),
+    LeaveAccess,
     Open(Screen),
     /// Leave the decrypt page for the page it was opened from; the page
     /// the recovery started on, for the home page without keeping it
@@ -509,6 +513,9 @@ pub enum Shot {
 /// Work the runtime carries out on the UI's behalf.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Effect {
+    ChangeAccess(Change),
+    LeaveAccess,
+    Answer(Answer),
     Reboot(Target),
     /// A short tap of the vibration motor.
     Haptic,

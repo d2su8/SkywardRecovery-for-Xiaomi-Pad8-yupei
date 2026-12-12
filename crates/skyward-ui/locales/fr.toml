@@ -709,6 +709,22 @@ internal_storage = "Stockage interne"
 free_of = "{free} libres sur {total}"
 total_unmounted = "{total} au total · partition data non montée"
 
+[access]
+on = "Activé"
+off = "Désactivé"
+mismatch = "Les saisies diffèrent. Recommencez."
+title = "Verrou du recovery"
+pin = "Définir un code PIN"
+pattern = "Définir un schéma"
+disable = "Désactiver le verrou"
+note = "Facultatif. Demandé à chaque démarrage du recovery, indépendamment du verrouillage Android."
+unlock = "Déverrouillez le recovery"
+current = "Confirmez le verrou actuel"
+new_pin = "Choisissez un PIN de 4 à 16 chiffres"
+new_pattern = "Reliez au moins 4 points"
+repeat = "Répétez pour confirmer"
+failed = "Lecture ou enregistrement du verrou impossible"
+
 [decrypt]
 data_partition = "Déchiffrer la partition data"
 reading_lock = "Lecture du verrouillage de l’écran"

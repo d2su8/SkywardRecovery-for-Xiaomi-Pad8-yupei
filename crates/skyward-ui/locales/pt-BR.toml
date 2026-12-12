@@ -709,6 +709,22 @@ internal_storage = "Armazenamento interno"
 free_of = "{free} livres de {total}"
 total_unmounted = "{total} no total · partição data não montada"
 
+[access]
+on = "Ativado"
+off = "Desativado"
+mismatch = "As entradas não coincidem. Recomece."
+title = "Bloqueio do recovery"
+pin = "Definir PIN"
+pattern = "Definir padrão"
+disable = "Desativar bloqueio"
+note = "Opcional. Solicitado uma vez a cada início do recovery, separado do bloqueio do Android."
+unlock = "Desbloqueie o recovery"
+current = "Confirme o bloqueio atual"
+new_pin = "Escolha um PIN de 4 a 16 dígitos"
+new_pattern = "Ligue pelo menos 4 pontos"
+repeat = "Repita para confirmar"
+failed = "Não foi possível ler ou salvar o bloqueio"
+
 [decrypt]
 data_partition = "Descriptografar a partição data"
 reading_lock = "Lendo o bloqueio de tela"

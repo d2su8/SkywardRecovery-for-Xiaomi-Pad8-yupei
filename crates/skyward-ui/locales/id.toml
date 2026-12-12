@@ -699,6 +699,22 @@ internal_storage = "Penyimpanan internal"
 free_of = "{free} kosong dari {total}"
 total_unmounted = "Total {total} · partisi data tidak di-mount"
 
+[access]
+on = "Aktif"
+off = "Nonaktif"
+mismatch = "Tidak cocok. Mulai lagi."
+title = "Kunci recovery"
+pin = "Atur PIN"
+pattern = "Atur pola"
+disable = "Nonaktifkan kunci"
+note = "Opsional. Diminta sekali setiap kali recovery dimulai. Terpisah dari kunci layar Android."
+unlock = "Buka kunci recovery"
+current = "Masukkan kunci saat ini"
+new_pin = "Pilih PIN 4 hingga 16 digit"
+new_pattern = "Hubungkan setidaknya 4 titik"
+repeat = "Ulangi untuk mengonfirmasi"
+failed = "Tidak dapat membaca atau menyimpan kunci"
+
 [decrypt]
 data_partition = "Dekripsi partisi data"
 reading_lock = "Membaca kunci layar"

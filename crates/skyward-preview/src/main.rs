@@ -188,6 +188,30 @@ fn main() -> Result<()> {
     let light = Theme::light(w, h, ppd);
 
     match args.get(2).map(String::as_str) {
+        Some("--access") => {
+            use skyward_ui::app::Prompt;
+            let info = nezha(&cfg);
+            for (name, prompt, keys, dark, w, h) in [
+                ("pin", Prompt::Start, Keys::Digits, false, w, h),
+                ("pattern", Prompt::New, Keys::Pattern, true, w, h),
+                ("unreadable", Prompt::Unreadable, Keys::Digits, true, w, h),
+                ("wait", Prompt::Start, Keys::Digits, true, 720, 1280),
+                ("tablet", Prompt::Start, Keys::Pattern, false, 2560, 1600),
+            ] {
+                let mut app = App::access(w, h, ppd, prompt, keys);
+                app.state.lang = lang;
+                app.state.dark = dark;
+                if name == "wait" {
+                    app.held_off(30000, 0);
+                }
+                write_png(&out.join(format!("{name}.png")), &whole_page(&mut app, &fonts, &info))?;
+            }
+            let mut app = App::new(Screen::Settings, w, h, ppd);
+            app.state.lang = lang;
+            app.state.access_enabled = true;
+            write_png(&out.join("settings.png"), &whole_page(&mut app, &fonts, &info))?;
+            return Ok(());
+        }
         Some("--calibrate") => {
             let path = out.join("calibrate.png");
             write_png(&path, &calibrate(&fonts, &light)?)?;

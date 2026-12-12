@@ -704,6 +704,22 @@ internal_storage = "Dahili depolama"
 free_of = "{free} boş, toplam {total}"
 total_unmounted = "Toplam {total} · data bölümü bağlı değil"
 
+[access]
+on = "Açık"
+off = "Kapalı"
+mismatch = "Girişler eşleşmedi. Baştan deneyin."
+title = "Kurtarma kilidi"
+pin = "PIN ayarla"
+pattern = "Desen ayarla"
+disable = "Kilidi kapat"
+note = "İsteğe bağlıdır. Kurtarma her başlatıldığında bir kez sorulur. Android ekran kilidinden bağımsızdır."
+unlock = "Kurtarma kilidini açın"
+current = "Geçerli kilidi doğrulayın"
+new_pin = "4 ile 16 haneli bir PIN seçin"
+new_pattern = "En az 4 noktayı birleştirin"
+repeat = "Doğrulamak için tekrarlayın"
+failed = "Kilit okunamadı veya kaydedilemedi"
+
 [decrypt]
 data_partition = "data bölümünün şifresini çöz"
 reading_lock = "Ekran kilidi okunuyor"

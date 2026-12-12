@@ -714,6 +714,22 @@ internal_storage = "Pamięć wewnętrzna"
 free_of = "Wolne {free} z {total}"
 total_unmounted = "Łącznie {total} · partycja data niezamontowana"
 
+[access]
+on = "Włączona"
+off = "Wyłączona"
+mismatch = "Dane są różne. Zacznij od nowa."
+title = "Blokada recovery"
+pin = "Ustaw PIN"
+pattern = "Ustaw wzór"
+disable = "Wyłącz blokadę"
+note = "Opcjonalna. Wymagana raz przy każdym uruchomieniu recovery. Niezależna od blokady Androida."
+unlock = "Odblokuj recovery"
+current = "Potwierdź obecną blokadę"
+new_pin = "Wybierz PIN złożony z 4 do 16 cyfr"
+new_pattern = "Połącz co najmniej 4 punkty"
+repeat = "Powtórz, aby potwierdzić"
+failed = "Nie można odczytać lub zapisać blokady"
+
 [decrypt]
 data_partition = "Odszyfruj partycję data"
 reading_lock = "Odczytywanie blokady ekranu"

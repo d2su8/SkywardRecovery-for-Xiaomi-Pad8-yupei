@@ -704,6 +704,22 @@ internal_storage = "Interner Speicher"
 free_of = "{free} frei von {total}"
 total_unmounted = "{total} gesamt · data-Partition nicht eingehängt"
 
+[access]
+on = "Ein"
+off = "Aus"
+mismatch = "Eingaben stimmen nicht überein. Erneut versuchen."
+title = "Recovery-Sperre"
+pin = "PIN festlegen"
+pattern = "Muster festlegen"
+disable = "Sperre ausschalten"
+note = "Optional. Einmal pro Recovery-Start entsperren, unabhängig von der Android-Displaysperre."
+unlock = "Recovery entsperren"
+current = "Aktuelle Sperre bestätigen"
+new_pin = "PIN mit 4 bis 16 Ziffern wählen"
+new_pattern = "Mindestens 4 Punkte verbinden"
+repeat = "Zur Bestätigung wiederholen"
+failed = "Sperre kann nicht gelesen oder gespeichert werden"
+
 [decrypt]
 data_partition = "data-Partition entschlüsseln"
 reading_lock = "Displaysperre wird gelesen"
