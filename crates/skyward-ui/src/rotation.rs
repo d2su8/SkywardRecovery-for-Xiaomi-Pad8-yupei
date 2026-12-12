@@ -39,9 +39,9 @@ impl Rotation {
             Self::Left => (height.saturating_sub(1) as f32 - y, x),
         };
         match touch {
-            Touch::Down(x, y) => { let (x, y) = point(x, y); Touch::Down(x, y) }
-            Touch::Move(x, y) => { let (x, y) = point(x, y); Touch::Move(x, y) }
-            Touch::Up => Touch::Up,
+            Touch::Down(id, x, y) => { let (x, y) = point(x, y); Touch::Down(id, x, y) }
+            Touch::Move(id, x, y) => { let (x, y) = point(x, y); Touch::Move(id, x, y) }
+            Touch::Up(id) => Touch::Up(id),
         }
     }
 
@@ -357,12 +357,12 @@ mod tests {
             rotation.paint(&logical, &mut native);
             for y in 0..2 {
                 for x in 0..3 {
-                    let Touch::Down(lx, ly) = rotation.touch(Touch::Down(x as f32, y as f32), 3, 2) else { panic!() };
+                    let Touch::Down(7, lx, ly) = rotation.touch(Touch::Down(7, x as f32, y as f32), 3, 2) else { panic!() };
                     assert!(lx >= 0.0 && lx < w as f32 && ly >= 0.0 && ly < h as f32);
                     assert_eq!(native.data[((y * 3 + x) * 4) as usize], (ly as u32 * w + lx as u32) as u8);
                 }
             }
-            assert!(matches!(rotation.touch(Touch::Up, 3, 2), Touch::Up));
+            assert!(matches!(rotation.touch(Touch::Up(7), 3, 2), Touch::Up(7)));
         }
     }
 

@@ -11,7 +11,7 @@ on:
   workflow_dispatch:
     inputs:
       device:
-        description: Device codename; empty builds yupei in d2su8/skyward, all devices upstream
+        description: Device codename; empty builds yupei in the Pad 8 fork, all devices upstream
         required: false
         default: ""
 
@@ -24,6 +24,7 @@ concurrency:
 
 env:
   CARGO_TERM_COLOR: always
+  PAD8_FORK: ${{ github.repository == 'd2su8/skyward' || github.repository == 'd2su8/SkywardRecovery-for-Xiaomi-Pad8-yupei' }}
 
 jobs:
   # A release goes by its tag to whoever downloads it, and a build by the
@@ -40,7 +41,7 @@ jobs:
       - name: Hold the tag against the workspace's version
         run: |
           version=$(python3 -c 'import tomllib; print(tomllib.load(open("Cargo.toml", "rb"))["workspace"]["package"]["version"])')
-          if [ "$GITHUB_REPOSITORY" = d2su8/skyward ] && [[ "$GITHUB_REF_NAME" == "v$version-yupei.r"* ]] && [[ "${GITHUB_REF_NAME#v$version-yupei.r}" =~ ^[1-9][0-9]*$ ]]; then
+          if [ "$PAD8_FORK" = true ] && [[ "$GITHUB_REF_NAME" == "v$version-yupei.r"* ]] && [[ "${GITHUB_REF_NAME#v$version-yupei.r}" =~ ^[1-9][0-9]*$ ]]; then
             exit 0
           fi
           if [ "$GITHUB_REF_NAME" != "v$version" ]; then
@@ -106,7 +107,7 @@ jobs:
             [[ "$DEVICE" =~ ^[a-z0-9_-]+$ ]]
             test -f "devices/$DEVICE.toml"
             echo "devices=$(jq -nc --arg device "$DEVICE" '[$device]')" >> "$GITHUB_OUTPUT"
-          elif [ "$GITHUB_REPOSITORY" = d2su8/skyward ]; then
+          elif [ "$PAD8_FORK" = true ]; then
             echo 'devices=["yupei"]' >> "$GITHUB_OUTPUT"
           else
             echo "devices=$(basename -s .toml devices/*.toml | jq -R . | jq -sc .)" >> "$GITHUB_OUTPUT"
@@ -237,7 +238,7 @@ jobs:
             zip=$(ls images/skyward-"$GITHUB_REF_NAME"-"$device"-*.zip)
             zips+=("$zip#$model ($device)")
           done < <(jq -r '.[]' <<< "$DEVICES")
-          if [ "$GITHUB_REPOSITORY" = d2su8/skyward ] && [[ "$GITHUB_REF_NAME" == *-yupei.r* ]]; then
+          if [ "$PAD8_FORK" = true ] && [[ "$GITHUB_REF_NAME" == *-yupei.r* ]]; then
             gh release create "$GITHUB_REF_NAME" --verify-tag --prerelease --latest=false \
               --title "Skyward $GITHUB_REF_NAME — Xiaomi Pad 8 (yupei)" \
               --notes-file .github/releases/yupei.md "${zips[@]}" images/SHA256SUMS images/PROVENANCE.json
