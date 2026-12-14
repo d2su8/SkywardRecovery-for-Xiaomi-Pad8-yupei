@@ -1,0 +1,9 @@
+on property:persist.sys.ufserrlog.ctrl=1
+    start get_error_history
+    setprop persist.sys.ufserrlog.ctrl 0
+
+service get_error_history /vendor/bin/ufs_utils err_hist -p /dev/0:0:0:4
+    class main
+    user system
+    oneshot
+    disabled

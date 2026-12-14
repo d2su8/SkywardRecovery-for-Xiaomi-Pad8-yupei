@@ -49,10 +49,18 @@ pub struct Decryptor {
 impl Decryptor {
     pub fn start(job: Job) -> Result<Decryptor> {
         let worker = Worker::start("decrypt", move |tell| {
-            tell.tell(match job {
+            let stage = match &job {
+                Job::Open => "open data",
+                Job::Unlock { .. } => "unlock user storage",
+            };
+            let start = std::time::Instant::now();
+            let _ = skyward_sys::kmsg(&format!("decrypt: {stage} started"));
+            let result = match job {
                 Job::Open => Ended::Opened(with_data_keys(data::open_without_credential)),
                 Job::Unlock { closed, user, credential } => Ended::Unlocked { user, still: unlock(&closed, user, &credential) },
-            });
+            };
+            let _ = skyward_sys::kmsg(&format!("decrypt: {stage} returned after {} ms", start.elapsed().as_millis()));
+            tell.tell(result);
         })?;
         Ok(Decryptor { worker })
     }

@@ -1,5 +1,5 @@
 # MIUI ADD: Kernel_32bitTranslate
-on late-fs && property:ro.vendor.mi_fake_32bit_support=true
+on property:sys.boot_completed=1 && property:ro.vendor.mi_fake_32bit_support=true
     chmod 0666 /dev/tango32
 
 on early-init && property:ro.vendor.mi_fake_32bit_support=true

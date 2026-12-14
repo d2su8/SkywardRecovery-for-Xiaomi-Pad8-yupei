@@ -12,6 +12,7 @@ service perf2-hal-1-0 /vendor/bin/hw/vendor.qti.hardware.perf2-hal-service
     user root
     group root system readproc oem_2907
     interface aidl vendor.qti.hardware.perf2
+    writepid /sys/module/metis/parameters/common_persist_vip_task
 
 
 on property:vendor.change.cgroup=fg && property:vendor.change.cgroup.for.pid=*

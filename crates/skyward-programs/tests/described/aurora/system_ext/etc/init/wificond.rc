@@ -1,0 +1,13 @@
+service wificond /system_ext/bin/wificond
+    class main
+# MIUI ADD: WIFI_MIUIWIFIFrame
+    disabled
+# END WIFI_MIUIWIFIFrame
+    user wifi
+    group wifi net_raw net_admin
+    capabilities NET_RAW NET_ADMIN
+
+# MIUI ADD: WIFI_MIUIWIFIFrame
+on property:vendor.wifi.wificond.enable=1
+    start wificond
+# END WIFI_MIUIWIFIFrame

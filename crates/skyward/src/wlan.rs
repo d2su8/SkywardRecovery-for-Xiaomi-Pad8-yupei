@@ -327,7 +327,7 @@ impl Station {
                 self.trying = match self.join(&with) {
                     Ok(()) => Some(with),
                     Err(e) => {
-                        let _ = skyward_sys::kmsg(&format!("joining {} failed: {e:#}", joined.name));
+                        let _ = skyward_sys::kmsg(&format!("joining a WLAN failed: {e:#}"));
                         joined.stage = Stage::Failed;
                         None
                     }
@@ -367,8 +367,11 @@ impl Station {
     }
 
     fn start(&self) -> Result<Running> {
-        bring_up(&self.cfg, &self.modules)?;
-        let mut child = start_supplicant(&self.cfg, self.libraries.as_deref())?;
+        let start = Instant::now();
+        let _ = skyward_sys::kmsg("WLAN: starting the interface");
+        bring_up(&self.cfg, &self.modules).context("bring up WLAN interface")?;
+        let _ = skyward_sys::kmsg(&format!("WLAN: interface up after {} ms", start.elapsed().as_millis()));
+        let mut child = start_supplicant(&self.cfg, self.libraries.as_deref()).context("start WLAN supplicant")?;
         let socket = Path::new(HOME).join("sockets").join(&self.cfg.interface);
         let connected = (|| -> Result<(Control, Control)> {
             let control = Control::open(&socket)?;
@@ -384,6 +387,7 @@ impl Station {
                 return Err(e);
             }
         };
+        let _ = skyward_sys::kmsg(&format!("WLAN: supplicant ready after {} ms", start.elapsed().as_millis()));
         let mac = iface::hardware_address(&self.cfg.interface)?;
         Ok(Running {
             child,
@@ -753,13 +757,17 @@ fn bring_up(cfg: &Config, modules: &[PathBuf]) -> Result<()> {
         for file in &cfg.firmware {
             place(file)?;
         }
+        let _ = skyward_sys::kmsg(&format!("WLAN: firmware staged, loading {}", cfg.modules.join(", ")));
         for path in skyward_modules::load(modules, &cfg.modules)? {
             skyward_sys::kmsg(&format!("loaded {}", path.display()))?;
         }
         for w in &cfg.writes {
+            // A module may return before its device has finished probing.
+            skyward_sys::wait_file(Path::new(&w.path), Duration::from_secs(2)).context("wait for WLAN driver control")?;
             fs::write(&w.path, &w.value).with_context(|| format!("write {} to {}", w.value, w.path))?;
         }
     }
+    let _ = skyward_sys::kmsg(&format!("WLAN: waiting for {}", cfg.interface));
     let until = Instant::now() + INTERFACE_WAIT;
     while !net.exists() {
         ensure!(Instant::now() < until, "the driver made no {} in {} seconds", cfg.interface, INTERFACE_WAIT.as_secs());

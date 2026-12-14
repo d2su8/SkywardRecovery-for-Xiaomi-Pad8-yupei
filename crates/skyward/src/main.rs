@@ -784,6 +784,8 @@ fn recovery() -> Result<()> {
         let cfg = DeviceConfig::load(Path::new("/").join(ramdisk::CONFIG))?;
         #[cfg(target_os = "android")]
         let Some(granted) = ui::access::guard(&cfg, &Path::new("/").join(ramdisk::FONT), &Path::new("/").join(ramdisk::MONO))? else { return Ok(()) };
+        #[cfg(target_os = "android")]
+        let after_guard = std::time::Instant::now();
         let rest = skyward_sys::usb::resting();
         if rest != "none" {
             skyward_sys::set_prop("sys.usb.config", rest)?;
@@ -851,6 +853,7 @@ fn recovery() -> Result<()> {
             if !matches!(request.work, bcb::Work::Fastboot | bcb::Work::WipeAb { .. } | bcb::Work::UnshareBlocks) {
                 programs.extend(prepare(&cfg, booted_slot()?)?);
             }
+            let _ = skyward_sys::kmsg(&format!("recovery: opening UI {} ms after access check", after_guard.elapsed().as_millis()));
             let root = Path::new("/");
             ui::run(&cfg, &programs, &root.join(ramdisk::FONT), &root.join(ramdisk::MONO), granted, request, Screen::Home, None)
         }

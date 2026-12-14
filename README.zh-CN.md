@@ -122,7 +122,7 @@ Skyward 在 `/metadata/skyward/access.json` 中保存加盐的 scrypt 校验值�
 | 🚧 小米 13 Pro | `nuwa` | OS3.0.312.0.WMBCNXM（Android 16） |
 | 🚧 小米 14 | `houji` | OS4.0.2.0.XNCCNXM（Android 17） |
 | 🚧 小米 14 Pro | `shennong` | OS3.0.309.0.WNBCNXM（Android 16） |
-| 🚧 小米 14 Ultra | `aurora` | OS3.0.308.0.WNACNXM（Android 16） |
+| 🚧 小米 14 Ultra | `aurora` | OS4.0.2.0.XNACNXM（Android 17） |
 | 🚧 小米 15 | `dada` | OS4.0.4.0.XOCCNXM（Android 17） |
 | 🚧 小米 15 Ultra | `xuanyuan` | OS3.0.314.0.WOACNXM（Android 16） |
 | 🚧 小米 17 | `pudding` | OS4.0.4.0.XPCCNXM（Android 17） |

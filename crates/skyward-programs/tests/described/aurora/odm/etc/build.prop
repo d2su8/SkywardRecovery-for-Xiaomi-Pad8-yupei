@@ -14,17 +14,17 @@ ro.product.brand_for_attestation=Xiaomi
 ro.product.name_for_attestation=aurorapro
 ro.product.device_for_attestation=aurora
 ro.product.manufacturer_for_attestation=Xiaomi
-ro.vendor.build.fingerprint=Xiaomi/aurorapro/aurora:14/UKQ1.240624.001/OS3.0.308.0.WNACNXM:user/release-keys
+ro.vendor.build.fingerprint=Xiaomi/aurorapro/aurora:14/UKQ1.240624.001/OS4.0.2.0.XNACN:user/release-keys
 ro.odm.product.cpu.abilist=arm64-v8a
 ro.odm.product.cpu.abilist32=
 ro.odm.product.cpu.abilist64=arm64-v8a
-ro.odm.build.date=Thu Sep 17 08:07:23 UTC 2026
-ro.odm.build.date.utc=1789632443
-ro.odm.build.fingerprint=Xiaomi/aurorapro/aurora:14/UKQ1.240624.001/OS3.0.308.0.WNACNXM:user/release-keys
+ro.odm.build.date=Mon Nov 23 13:06:14 UTC 2026
+ro.odm.build.date.utc=1795439174
+ro.odm.build.fingerprint=Xiaomi/aurorapro/aurora:14/UKQ1.240624.001/OS4.0.2.0.XNACN:user/release-keys
 ro.odm.build.id=UKQ1.240624.001
 ro.odm.build.tags=release-keys
 ro.odm.build.type=user
-ro.odm.build.version.incremental=OS3.0.308.0.WNACNXM
+ro.odm.build.version.incremental=OS4.0.2.0.XNACN
 ro.odm.build.version.release=14
 ro.odm.build.version.release_or_codename=14
 ro.odm.build.version.sdk=34
@@ -36,6 +36,8 @@ ro.vendor.sensor.maxbrightness=2866
 ro.vendor.proxcal.factor=2.9
 #support light fov
 ro.miui.support.light.fov=1
+#sensor add dfx stuck_detect
+ro.miui.support.sensor.stuck_detect=true
 ####################################
 # from device/xiaomi/mivendor/common_ro.prop
 ####################################
@@ -55,8 +57,6 @@ ro.telephony.default_network=33,33
 #Add display-P3 support
 debug.config.video.p3.encode.support=true
 debug.config.video.p3.decode.support=true
-# add for videorecovery
-debug.video.recovery.killenable=true
 #add wifi sar property
 persist.vendor.wifi.interrupt_test_mode=true
 ####################################
@@ -92,8 +92,6 @@ persist.vendor.vcb.ability=true
 persist.vendor.vcb.enable=false
 #support dfs
 persist.vendor.tracking.dfs=true
-#enable ssr
-persist.vendor.ssr.restart_level=ALL_ENABLE
 #enable sensor event to onetrack
 persist.vendor.sensor.onetrack=true
 #enable device orient event to onetrack
@@ -104,7 +102,9 @@ persist.vendor.sensor.mischeck=true
 persist.vendor.sensor.vl53l8.debug=false
 # support night charge property
 persist.vendor.night.charge=true
-#support sensor-hal-ssr
+#enable ssr
+persist.vendor.ssr.restart_level=ALL_ENABLE
+#enable hal trigger ssr
 persist.vendor.sensors.debug.hal_trigger_ssr=true
 ####################################
 # from variable ADDITIONAL_ODM_PROPERTIES
@@ -194,6 +194,8 @@ ro.vendor.mi_sf.disable_mifod_flag=true
 ro.vendor.mi_sf.support_input=true
 ro.vendor.display.uiservice.enable=true
 ro.vendor.mi_sf.ticket_grab_lock_refresh_rate=120
+ro.vendor.display.uiservice_track.enable=true
+ro.vendor.display.enable_fast_backlight=1
 ro.vendor.display.video_or_camera_fps.support=true
 ro.vendor.display.set_fps_stat_timer_ms=250
 debug.sf.set_idle_timer_ms=110
@@ -265,6 +267,7 @@ ro.vendor.nfc.debounce_field_on=1
 ro.vendor.nfc.field_on_debounce=800
 nfc.fw.is_downloading=false
 ro.vendor.nfc.mitouch=1
+ro.vendor.nfc.mitouch.version=1
 ro.gms.dck.eligible_wcc=1
 ro.gms.dck.se_capability=3
 ro.vendor.audio.spatializer.support.speaker=true
@@ -278,6 +281,9 @@ ro.vendor.audio.karaoke.enable=true
 vendor.audio.wps.resume=false
 persist.vendor.audio.scheme.acdb=false
 ro.vendor.audio.triplemic.support=true
+ro.vendor.audio.effect.switch.fade=true
+vendor.audio.mute.delay.us=50000
+vendor.audio.unmute.delay.us=600000
 ro.vendor.audio.soundtrigger.xiaomievent=1
 ro.vendor.audio.soundtrigger.permian=1
 ro.vendor.audio.soundtrigger.wakeupword=3
@@ -320,6 +326,7 @@ audio.timecheck.timeout_duration_ms=6000
 debug.game.video.support=true
 vendor.wallpaper.color.flag=BK
 ro.product.camera.livephoto.support=3
+ro.product.findspot.supported=1
 debug.video.wechat.709_encode=true
 debug.config.media.video.dolby_vision_suports=true
 debug.config.media.video.dolby_capture_supports=true
@@ -336,6 +343,7 @@ ro.hardware.wlan.dbs=2
 vendor.xiaomi.trustedvm.version=V001.0731.20240705
 ro.vendor.mitee_support
 ro.vendor.camera.interpolation.mialgo.support=true
+debug.video.recovery.killenable=true
 ro.surface_flinger.game_default_frame_rate_override=60
 ro.camera.disableHeicUltraHDR=true
 import /odm/etc/${ro.boot.product.hardware.sku}_build.prop

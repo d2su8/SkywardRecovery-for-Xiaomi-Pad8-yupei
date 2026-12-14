@@ -7,6 +7,5 @@
         <name>vendor.qti.hardware.systemhelperaidl</name>
         <fqname>ISystemEvent/default</fqname>
         <fqname>ISystemResource/default</fqname>
-        <fqname>ISystemTUICallback/default</fqname>
     </hal>
 </manifest>

@@ -103,7 +103,7 @@ fn vbmeta(descriptors: &[u8], rollback_index: u64) -> Vec<u8> {
     v
 }
 
-/// The rollback index of the unsigned vbmeta image at `vbmeta_offset` in a
+/// The rollback index of the vbmeta image at `vbmeta_offset` in a
 /// stock recovery image, which the built recovery carries on: the
 /// bootloader refuses an image whose index is below the one stored on the
 /// phone, whatever the lock state.
@@ -112,8 +112,8 @@ pub fn stock_rollback_index(stock: &[u8]) -> Option<u64> {
     if stock.get(footer..footer + 4)? != b"AVBf" {
         return None;
     }
-    let offset = u64::from_be_bytes(stock[footer + 20..footer + 28].try_into().ok()?) as usize;
-    let header = stock.get(offset..offset + HEADER_LEN)?;
+    let offset = usize::try_from(u64::from_be_bytes(stock[footer + 20..footer + 28].try_into().ok()?)).ok()?;
+    let header = stock[..footer].get(offset..)?.get(..HEADER_LEN)?;
     if header.get(..4)? != b"AVB0" {
         return None;
     }
@@ -163,6 +163,10 @@ mod tests {
         let offset = u64::from_be_bytes(raised[footer + 20..footer + 28].try_into().unwrap()) as usize;
         raised[offset + 112..offset + 120].copy_from_slice(&1u64.to_be_bytes());
         assert_eq!(stock_rollback_index(&raised), Some(1), "a stock image set at 1");
+        let built = footed(&[0; 4096], "recovery", 81920, &SALT, 1).unwrap();
+        assert_eq!(stock_rollback_index(&built), Some(1));
+        raised[footer + 20..footer + 28].copy_from_slice(&u64::MAX.to_be_bytes());
+        assert_eq!(stock_rollback_index(&raised), None);
         assert_eq!(stock_rollback_index(&[0; 512]), None, "not an image with a footer");
     }
 }

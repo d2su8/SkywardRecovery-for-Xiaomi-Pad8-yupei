@@ -104,6 +104,18 @@ impl App {
         app
     }
 
+    /// Replace the lock with a neutral frame before hardware startup.
+    pub fn preparing(&self, fonts: &Fonts) -> Canvas {
+        let t = self.theme();
+        let mut frame = Canvas::new(t.m.w, t.m.h);
+        let (x, y) = (t.m.w as f32 * 0.5, t.m.h as f32 * 0.5);
+        frame.clear(t.pal.bg);
+        frame.text_center(&fonts.title, "Skyward", x, y - t.m.row_title_px, t.m.title_px, t.pal.text);
+        let note = self.state.lang.pick(texts::installing::GETTING_READY);
+        frame.text_center_in(&fonts.body, note, x, y + t.m.row_title_px, t.m.row_title_px, t.pal.subtitle, 1.8 * x);
+        frame
+    }
+
     pub fn clear_answer(&mut self) {
         self.state.code.zeroize();
         self.state.pattern.zeroize();
@@ -142,6 +154,20 @@ impl App {
 mod tests {
     use super::*;
     use crate::app::testing::*;
+
+    #[test]
+    fn preparing_is_visible_and_independent_of_the_lock_input() {
+        let f = fonts();
+        let mut app = App::access(1440, 3200, 3.5, Prompt::Start, Keys::Letters);
+        app.state.lang = Lang::Hans;
+        let frame = app.preparing(&f);
+        assert_eq!((frame.w, frame.h), (1440, 3200));
+        assert!(frame.data.as_chunks::<4>().0.iter().any(|pixel| pixel != &frame.data[..4]));
+        app.state.code.push_str("example");
+        assert!(app.preparing(&f).data == frame.data);
+        app.state.lang = Lang::Hant;
+        assert!(app.preparing(&f).data != frame.data);
+    }
 
     #[test]
     fn protection_is_optional_and_survives_screen_sleep_without_a_new_prompt() {

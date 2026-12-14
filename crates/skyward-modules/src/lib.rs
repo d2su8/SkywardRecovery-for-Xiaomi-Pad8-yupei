@@ -8,15 +8,48 @@ pub mod modprobe;
 /// Where a module source's files are in the recovery: the vendor_boot
 /// ramdisk's modules under /lib/modules, the vendor_dlkm and vendor
 /// partitions where they are mounted, and the kernel's own modules in
-/// system_dlkm, which it also keeps in one folder.
+/// system_dlkm, which may carry several kernel builds.
 pub fn source_dir(source: &str) -> Result<PathBuf> {
     Ok(PathBuf::from(match source {
         "vendor_boot" => "/lib/modules",
         "vendor_dlkm" => "/vendor_dlkm/lib/modules",
         "vendor" => "/vendor/lib/modules",
-        "system_dlkm" => "/system_dlkm/flatten/lib/modules",
+        "system_dlkm" => {
+            let release = fs::read_to_string("/proc/sys/kernel/osrelease").unwrap_or_default();
+            return Ok(system_modules(Path::new("/system_dlkm"), release.trim()));
+        }
         _ => bail!("unknown module source {source:?}"),
     }))
+}
+
+/// The flat copy on aurora belongs to a different GKI build. Prefer
+/// the signed modules for the running kernel, keeping the flat layout
+/// for phones without a matching versioned tree.
+fn system_modules(root: &Path, release: &str) -> PathBuf {
+    if Path::new(release).file_name() == Some(release.as_ref()) {
+        let versioned = root.join("lib/modules").join(release);
+        if versioned.join("modules.dep").is_file() {
+            return versioned;
+        }
+    }
+    root.join("flatten/lib/modules")
+}
+
+/// Versioned GKI modules are nested below kernel/ and indexed by
+/// modules.dep. Stay inside the selected tree for every dependency.
+fn graph_for(dirs: &[PathBuf], file: &str) -> Result<ModuleGraph> {
+    for dir in dirs {
+        if dir.join(file).is_file() {
+            return parse_dep(dir);
+        }
+        if dir.join("kernel").is_dir() && dir.join("modules.dep").is_file() {
+            let graph = parse_dep(dir)?;
+            if graph.deps.contains_key(file) {
+                return Ok(graph);
+            }
+        }
+    }
+    bail!("{file} is in none of {dirs:?}")
 }
 
 /// Load `names` (module names without `.ko`) with their dependencies. Each
@@ -27,15 +60,11 @@ pub fn load(dirs: &[PathBuf], names: &[String]) -> Result<Vec<PathBuf>> {
     let mut loaded = Vec::new();
     for name in names {
         let file = format!("{name}.ko");
-        let dir = dirs
-            .iter()
-            .find(|d| d.join(&file).is_file())
-            .ok_or_else(|| anyhow!("{file} is in none of {dirs:?}"))?;
-        let graph = parse_dep(dir)?;
+        let graph = graph_for(dirs, &file)?;
         for m in graph.load_order(std::slice::from_ref(&file)) {
             let path = graph
                 .resolve_path(&m)
-                .ok_or_else(|| anyhow!("{m} is listed in {}/modules.dep but missing", dir.display()))?;
+                .ok_or_else(|| anyhow!("{m} is listed in {}/modules.dep but missing", graph.base.display()))?;
             insmod(&path, "")?;
             loaded.push(path);
         }
@@ -124,7 +153,7 @@ fn find_file(dir: &Path, name: &str) -> Option<PathBuf> {
     let rd = fs::read_dir(dir).ok()?;
     for e in rd.flatten() {
         let p = e.path();
-        if p.is_dir() {
+        if e.file_type().is_ok_and(|ty| ty.is_dir()) {
             if let Some(f) = find_file(&p, name) {
                 return Some(f);
             }
@@ -166,6 +195,32 @@ pub fn insmod(path: impl AsRef<Path>, params: &str) -> Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn aurora_uses_the_running_kernels_rfkill_and_its_own_dependency_index() {
+        let root = tempfile::tempdir().unwrap();
+        let release = "6.1.157-android14-11-g2de7246565ac-mi";
+        let base = root.path().join("lib/modules").join(release);
+        let rfkill = base.join("kernel/net/rfkill/rfkill.ko");
+        fs::create_dir_all(rfkill.parent().unwrap()).unwrap();
+        fs::write(&rfkill, "mi").unwrap();
+        fs::write(base.join("modules.dep"), "kernel/net/rfkill/rfkill.ko:\n").unwrap();
+        let flat = root.path().join("flatten/lib/modules");
+        fs::create_dir_all(&flat).unwrap();
+        fs::write(flat.join("rfkill.ko"), "other build").unwrap();
+        fs::write(flat.join("modules.dep"), "/system/lib/modules/rfkill.ko:\n").unwrap();
+
+        let dir = system_modules(root.path(), release);
+        assert_eq!(dir, base);
+        let graph = graph_for(&[dir], "rfkill.ko").unwrap();
+        assert_eq!(graph.resolve_path("rfkill.ko").unwrap(), rfkill);
+        for missing in ["", "unlisted", "../other", "/"] {
+            let dir = system_modules(root.path(), missing);
+            assert_eq!(dir, flat);
+            let graph = graph_for(&[dir], "rfkill.ko").unwrap();
+            assert_eq!(graph.resolve_path("rfkill.ko").unwrap(), flat.join("rfkill.ko"));
+        }
+    }
 
     #[test]
     fn orders_dependencies_first() {

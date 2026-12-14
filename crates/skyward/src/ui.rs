@@ -1443,8 +1443,10 @@ impl<'a> Pages<'a> {
             missing.push(Missing::Details);
             skyward_info::DeviceInfo::of_config(cfg, battery)
         });
-        let fonts = Fonts::load(font, 0, mono)?;
-        let surface = open_surface()?;
+        let (fonts, surface) = match granted.display {
+            Some(display) => display,
+            None => (Fonts::load(font, 0, mono)?, open_surface()?),
+        };
         let (w, h) = surface.size();
         eprintln!("display {}", surface.describe());
         let inputs = Inputs::open(w, h, cfg.touch.writes.clone())?;

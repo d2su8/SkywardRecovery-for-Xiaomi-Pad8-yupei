@@ -11,6 +11,7 @@ use skyward_ui::settings::Settings;
 pub struct Granted {
     pub(super) settings: Kept,
     pub(super) method: Option<AccessMethod>,
+    pub(super) display: Option<(Fonts, KmsSurface)>,
 }
 
 /// A restarted recovery can inherit a live port. Close it before reading
@@ -29,10 +30,16 @@ pub fn guard(cfg: &DeviceConfig, font: &Path, mono: &Path) -> Result<Option<Gran
     if let Err(e) = &lock {
         skyward_sys::kmsg(&format!("recovery lock unreadable, continuing startup: {e:#}"))?;
     }
+    let mut display = None;
     let outcome = crate::access::startup(lock, |lock| {
         let fonts = Fonts::load(font, 0, mono)?;
         let mut surface = open_surface()?;
         let (w, h) = surface.size();
+        if cfg.touch.lock_module.is_some()
+            && let Err(e) = settings::with_metadata(|| load_touch(cfg))
+        {
+            skyward_sys::kmsg(&format!("recovery lock: using hardware keys if touch is unavailable: {e:#}"))?;
+        }
         let mut inputs = Inputs::open(w, h, cfg.touch.writes.clone())?;
         let mut backlight = Backlight::open().ok();
         let mut info = skyward_info::DeviceInfo::of_config(cfg, None);
@@ -46,11 +53,44 @@ pub fn guard(cfg: &DeviceConfig, font: &Path, mono: &Path) -> Result<Option<Gran
             density: cfg.display.density as f32 / 160.0,
             settings: kept.held(),
         };
-        panel.run(lock, None)
+        let result = panel.run(lock, None)?;
+        if matches!(result, Outcome::Granted(_)) {
+            // Keep the panel lit while preparing the partitions and the key
+            // services. Do not carry answers or queued touches into the UI.
+            let mut app = App::new(Screen::Home, w, h, panel.density);
+            app.take_settings(kept.held(), None);
+            surface.present(&app.preparing(&fonts))?;
+            surface.settle()?;
+            display = Some((fonts, surface));
+        }
+        Ok(result)
     })?;
     let Outcome::Granted(method) = outcome else { return Ok(None) };
     skyward_sys::usb::set_adb(kept.adb());
-    Ok(Some(Granted { settings: kept, method }))
+    Ok(Some(Granted { settings: kept, method, display }))
+}
+
+/// The lock runs before prepare(), even for fastbootd. Load only the
+/// input driver here and release the temporary read-only mount before
+/// super may be rewritten. A restarted service may already have it.
+fn load_touch(cfg: &DeviceConfig) -> Result<()> {
+    let Some(module) = &cfg.touch.lock_module else { return Ok(()) };
+    if Path::new("/sys/module").join(module).is_dir() {
+        return Ok(());
+    }
+    let slot = crate::booted_slot()?;
+    let partition = "vendor_dlkm";
+    let dir = skyward_modules::source_dir(partition)?;
+    let mounted = mount::is_mount_point(&skyward_vab::mount_point(partition))?;
+    if !mounted {
+        skyward_vab::mount_one(slot, partition)?;
+    }
+    let loaded = skyward_modules::load(&[dir], std::slice::from_ref(module));
+    if !mounted {
+        skyward_vab::unmount_one(slot, partition)?;
+    }
+    loaded?;
+    Ok(())
 }
 
 impl Pages<'_> {

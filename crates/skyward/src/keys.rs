@@ -122,6 +122,13 @@ fn drive(driver: &Driver, modules: &[PathBuf]) -> Result<()> {
 /// libraries are looked for in.
 pub fn start(steps: &[Step], modules: &[PathBuf]) -> Result<()> {
     for step in steps {
+        let name = match step {
+            Step::Start(program) => program.service.path.as_str(),
+            Step::Drive(driver) => driver.module,
+            Step::ServeElements => skyward_omapi::SERVICE,
+        };
+        let start = std::time::Instant::now();
+        let _ = skyward_sys::kmsg(&format!("keys: starting {name}"));
         match step {
             Step::Start(program) => crate::services::start(std::slice::from_ref(program.as_ref()), None)?,
             Step::Drive(driver) => drive(driver, modules)?,
@@ -130,6 +137,7 @@ pub fn start(steps: &[Step], modules: &[PathBuf]) -> Result<()> {
                 skyward_sys::kmsg(&format!("{} is served, with a reader for each of {} secure elements: {}", skyward_omapi::SERVICE, readers.len(), readers.join(", ")))?;
             }
         }
+        let _ = skyward_sys::kmsg(&format!("keys: {name} ready after {} ms", start.elapsed().as_millis()));
     }
     Ok(())
 }

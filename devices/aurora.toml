@@ -15,6 +15,7 @@ os_version_prop = "ro.mi.os.version.incremental"
 width = 1440
 height = 3200
 density = 560
+diagonal = 6.73
 
 [modules]
 sources = ["vendor_boot", "vendor_dlkm", "vendor", "system_dlkm"]
@@ -27,9 +28,16 @@ load = ["synaptics_tcm2"]
 # touches with /odm/lib64/libtouchreport.so, and a recovery runs none of
 # it. Told through Xiaomi's touch layer, the driver has the controller
 # report positions itself; that is known of the 17 Ultra's Synaptics
-# controller and not yet tried on this phone's.
+# controller and also works at this phone's recovery lock.
 [touch]
+# The OS4 recovery ramdisk leaves this module in vendor_dlkm.
+lock_module = "synaptics_tcm2"
 writes = [{ path = "/sys/class/touch/touch_dev/enable_touch_raw", value = "0" }]
+
+# qseecomd serves the secure world's files here. The stock recovery leaves
+# persist unmounted, so KeyMint waits for its filesystem listener.
+[partitions]
+mounted = ["persist"]
 
 # What the phone's own init runs once the system has finished starting, as
 # kernel-post-boot in /vendor/etc/init/hw/init.qti.kernel.rc. The kernel
@@ -60,7 +68,7 @@ modules = ["rfkill", "qca_cld3_kiwi_v2"]
 writes = [{ path = "/sys/kernel/cnss/fs_ready", value = "1" }]
 firmware = [
     { name = "wlan/qca_cld/kiwi_v2/WCNSS_qcom_cfg.ini", path = "/vendor/etc/wifi/kiwi_v2/WCNSS_qcom_cfg.ini" },
-    { name = "wlan/qca_cld/kiwi_v2/wlan_mac.bin", partition = "persist", path = "wlan/wlan_mac.bin" },
+    { name = "wlan/qca_cld/kiwi_v2/wlan_mac.bin", path = "/mnt/vendor/persist/wlan/wlan_mac.bin", optional = true },
 ]
 interface = "wlan0"
 supplicant = "/vendor/bin/hw/wpa_supplicant"
@@ -73,12 +81,12 @@ probe = "http://connect.rom.miui.com/generate_204"
 server = "https://update.miui.com/updates/miotaV3.php"
 
 # The stock build the recovery is made on: the Chinese system's
-# OS3.0.308.0, whose full update package on the phone maker's own download
+# OS4.0.2.0, whose full update package on the phone maker's own download
 # server holds the recovery partition the recovery is built on top of.
 [stock]
-version = "OS3.0.308.0.WNACNXM"
-package = "https://bkt-sgp-miui-ota-update-alisgp.oss-ap-southeast-1.aliyuncs.com/OS3.0.308.0.WNACNXM/aurora-ota_full-OS3.0.308.0.WNACNXM-user-16.0-9fad950443.zip"
-recovery = "6baa25571871e7b177ed9c936857838aad21b5d9424e1244cd692ab6dae95c0a"
+version = "OS4.0.2.0.XNACNXM"
+package = "https://bkt-sgp-miui-ota-update-alisgp.oss-ap-southeast-1.aliyuncs.com/OS4.0.2.0.XNACNXM/aurora-ota_full-OS4.0.2.0.XNACNXM-user-17.0-738eed61aa.zip"
+recovery = "8bafbbffc91e451805780e0b30f7b367dac6ce19c6ecf873ed61bde28f1550c5"
 
 # qcom-hv-haptics (qcom,hv-haptics in its dtbo), whose driver says the
 # motor's resonant frequency as the 17 Ultra's does; the click is made from

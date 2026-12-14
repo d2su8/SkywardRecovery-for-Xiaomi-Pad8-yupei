@@ -1,4 +1,4 @@
-service vendor-mi-media-c2-hal /vendor/bin/hw/android.hardware.media.c2@1.0-service
+service vendor-mi-media-c2-hal /vendor/bin/hw/android.hardware.media.c2-mi-service
     class hal
     user mediacodec
     group camera mediadrm drmrpc

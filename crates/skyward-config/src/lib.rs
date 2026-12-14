@@ -347,6 +347,9 @@ impl Default for Modules {
 /// something before a recovery can read touches from it.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Deserialize)]
 pub struct Touch {
+    /// Input module from vendor_dlkm needed before the recovery lock opens.
+    #[serde(default)]
+    pub lock_module: Option<String>,
     /// What is written once the touchscreen's input device has appeared,
     /// each value to its file: the driver makes that device as the last
     /// step of starting the controller.
@@ -533,6 +536,13 @@ impl DeviceConfig {
 
     pub fn parse(text: &str) -> Result<Self> {
         let cfg: DeviceConfig = toml::from_str(text).context("parse device config")?;
+        if let Some(module) = &cfg.touch.lock_module {
+            ensure!(
+                !module.is_empty() && !module.contains('/') && cfg.modules.load.contains(module)
+                    && cfg.modules.sources.iter().any(|s| s == "vendor_dlkm"),
+                "[touch] lock_module must name a startup module from vendor_dlkm"
+            );
+        }
         for log in &cfg.wipe.logs {
             let path = Path::new(log);
             let plain = path.components().all(|c| matches!(c, std::path::Component::RootDir | std::path::Component::Normal(_)));
@@ -763,6 +773,31 @@ mod tests {
     }
 
     #[test]
+    fn aurora_uses_its_touch_driver_at_the_recovery_lock() {
+        let text = include_str!("../../../devices/aurora.toml");
+        let cfg = DeviceConfig::parse(text).unwrap();
+        assert_eq!(cfg.device.codename, "aurora");
+        assert_eq!((cfg.display.width, cfg.display.height, cfg.display.diagonal), (1440, 3200, Some(6.73)));
+        assert_eq!(cfg.touch.lock_module.as_deref(), Some("synaptics_tcm2"));
+        assert_eq!(cfg.touch.writes[0].path, "/sys/class/touch/touch_dev/enable_touch_raw");
+        assert_eq!(cfg.touch.writes[0].value, "0");
+        assert!(DeviceConfig::parse(&text.replace("load = [\"synaptics_tcm2\"]", "load = []")).is_err());
+    }
+
+    #[test]
+    fn aurora_requires_the_kiwi_settings_but_can_boot_wlan_without_a_persist_address() {
+        let cfg = DeviceConfig::parse(include_str!("../../../devices/aurora.toml")).unwrap();
+        assert_eq!(cfg.partitions.mounted, ["persist"]);
+        let wlan = cfg.wlan.unwrap();
+        assert_eq!(wlan.modules, ["rfkill", "qca_cld3_kiwi_v2"]);
+        assert_eq!(wlan.writes, [Write { path: "/sys/kernel/cnss/fs_ready".into(), value: "1".into() }]);
+        let [settings, address] = &wlan.firmware[..] else { panic!("expected settings and a MAC address") };
+        assert_eq!(settings.path, "/vendor/etc/wifi/kiwi_v2/WCNSS_qcom_cfg.ini");
+        assert!(!settings.optional);
+        assert_eq!((address.partition.as_deref(), address.path.as_str(), address.optional), (None, "/mnt/vendor/persist/wlan/wlan_mac.bin", true));
+    }
+
+    #[test]
     fn parses_nezha() {
         let cfg = DeviceConfig::parse(include_str!("../../../devices/nezha.toml")).unwrap();
         assert_eq!(cfg.device.codename, "nezha");
@@ -867,7 +902,7 @@ mod tests {
             (include_str!("../../../devices/socrates.toml"), "OS3.0.304.0.WMKCNXM"),
             (include_str!("../../../devices/houji.toml"), "OS4.0.2.0.XNCCNXM"),
             (include_str!("../../../devices/shennong.toml"), "OS3.0.309.0.WNBCNXM"),
-            (include_str!("../../../devices/aurora.toml"), "OS3.0.308.0.WNACNXM"),
+            (include_str!("../../../devices/aurora.toml"), "OS4.0.2.0.XNACNXM"),
             (include_str!("../../../devices/dada.toml"), "OS4.0.4.0.XOCCNXM"),
             (include_str!("../../../devices/haotian.toml"), "OS3.0.309.0.WOBCNXM"),
             (include_str!("../../../devices/xuanyuan.toml"), "OS3.0.314.0.WOACNXM"),
