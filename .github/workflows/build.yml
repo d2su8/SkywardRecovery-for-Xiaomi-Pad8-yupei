@@ -1,19 +1,17 @@
 name: Build
 
-# Every push is linted and tested, and the recovery is built for every
-# device in devices/, each image zipped. A tag starting with v publishes
-# those zips as a release, each shown as the phone it is for. Run by hand,
-# it can build for one device alone.
+# This device branch builds one image. Only a versioned aurora tag can
+# publish it. A manual run produces a downloadable test artifact.
 on:
   push:
-    branches: ["**"]
-    tags: ["v*"]
+    tags: ["v*-aurora.r*"]
   workflow_dispatch:
     inputs:
       device:
-        description: The codename of the one device to build for; every device when empty
-        required: false
-        default: ""
+        description: Xiaomi 14 Ultra codename
+        type: choice
+        options: [aurora]
+        default: aurora
 
 permissions:
   contents: read
@@ -26,11 +24,6 @@ env:
   CARGO_TERM_COLOR: always
 
 jobs:
-  # A release goes by its tag to whoever downloads it, and a build by the
-  # version built into it, which is what it holds against the newest
-  # release's tag when it looks for an update: a tag naming another
-  # version than the one built would have every phone find an update in
-  # the very build it runs. Such a tag publishes nothing.
   tag:
     name: Check that the tag names the version built
     if: github.ref_type == 'tag'
@@ -40,14 +33,16 @@ jobs:
       - name: Hold the tag against the workspace's version
         run: |
           version=$(python3 -c 'import tomllib; print(tomllib.load(open("Cargo.toml", "rb"))["workspace"]["package"]["version"])')
-          if [ "$GITHUB_REF_NAME" != "v$version" ]; then
-            echo "::error::the tag is $GITHUB_REF_NAME, and the workspace builds version $version"
+          prefix="v$version-aurora.r"
+          if [[ "$GITHUB_REF_NAME" != "$prefix"* || ! "${GITHUB_REF_NAME#"$prefix"}" =~ ^[1-9][0-9]*$ ]]; then
+            echo "::error::expected ${prefix}<positive revision>"
             exit 1
           fi
 
   check:
     name: Lint and test
     runs-on: ubuntu-24.04
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/setup
@@ -61,6 +56,7 @@ jobs:
   tools:
     name: Build the recovery service and the packer
     runs-on: ubuntu-24.04
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/setup
@@ -86,32 +82,11 @@ jobs:
           if-no-files-found: error
           retention-days: 1
 
-  devices:
-    name: List the devices
-    runs-on: ubuntu-24.04
-    outputs:
-      devices: ${{ steps.list.outputs.devices }}
-    steps:
-      - uses: actions/checkout@v7
-      - id: list
-        env:
-          DEVICE: ${{ inputs.device }}
-        run: |
-          if [ -n "$DEVICE" ]; then
-            test -f "devices/$DEVICE.toml"
-            echo "devices=$(jq -nc --arg device "$DEVICE" '[$device]')" >> "$GITHUB_OUTPUT"
-          else
-            echo "devices=$(basename -s .toml devices/*.toml | jq -R . | jq -sc .)" >> "$GITHUB_OUTPUT"
-          fi
-
   recovery:
-    name: Recovery for ${{ matrix.device }}
-    needs: [tools, devices]
+    name: Recovery for aurora
+    needs: tools
     runs-on: ubuntu-24.04
-    strategy:
-      fail-fast: false
-      matrix:
-        device: ${{ fromJSON(needs.devices.outputs.devices) }}
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
       - uses: actions/download-artifact@v8
@@ -122,7 +97,7 @@ jobs:
         run: chmod +x tools/skyward tools/skyward-pack
       - name: Read the stock build the recovery is made on
         id: stock
-        run: tools/skyward-pack stock --config "devices/${{ matrix.device }}.toml" >> "$GITHUB_OUTPUT"
+        run: tools/skyward-pack stock --config "devices/aurora.toml" >> "$GITHUB_OUTPUT"
       - name: Restore the stock recovery
         id: cache
         uses: actions/cache@v6
@@ -133,7 +108,7 @@ jobs:
       # which is several gigabytes in all.
       - name: Take the recovery partition out of the stock package
         if: steps.cache.outputs.cache-hit != 'true'
-        run: tools/skyward-pack stock --config "devices/${{ matrix.device }}.toml" --out stock/recovery.img
+        run: tools/skyward-pack stock --config "devices/aurora.toml" --out stock/recovery.img
       - name: Check the stock recovery
         env:
           RECOVERY: ${{ steps.stock.outputs.recovery }}
@@ -141,7 +116,7 @@ jobs:
       - name: Pack the recovery
         id: pack
         env:
-          DEVICE: ${{ matrix.device }}
+          DEVICE: aurora
           STOCK: ${{ steps.stock.outputs.version }}
         run: |
           if [ "$GITHUB_REF_TYPE" = tag ]; then version="$GITHUB_REF_NAME"; else version="${GITHUB_SHA::7}"; fi
@@ -168,9 +143,10 @@ jobs:
 
   release:
     name: Publish the release
-    if: github.ref_type == 'tag'
+    if: github.event_name == 'push' && github.ref_type == 'tag'
     needs: [tag, check, recovery]
     runs-on: ubuntu-24.04
+    timeout-minutes: 10
     permissions:
       contents: write
     steps:
@@ -187,19 +163,39 @@ jobs:
       - name: Sum the zips
         working-directory: images
         run: sha256sum -- *.zip > SHA256SUMS
-      # Each zip shows on the release as the phone it is for, its model and
-      # then its codename, which is how people look for theirs; a device
-      # whose zip is missing stops the release.
-      - name: Publish the release
+      - name: Record the source and image checksums
+        run: |
+          python3 - <<'PY'
+          import hashlib, json, os, pathlib, tomllib, zipfile
+          root = pathlib.Path("images")
+          builds = []
+          device = "aurora"
+          config = tomllib.loads(pathlib.Path(f"devices/{device}.toml").read_text(encoding="utf-8"))
+          package, = root.glob(f"skyward-{os.environ['GITHUB_REF_NAME']}-{device}-*.zip")
+          with zipfile.ZipFile(package) as archive:
+              image, = [name for name in archive.namelist() if name.endswith(".img")]
+              data = archive.read(image)
+              if len(data) != 104857600 or not data.startswith(b"ANDROID!") or data[-64:-60] != b"AVBf":
+                  raise ValueError("unexpected aurora recovery image size, header or AVB footer")
+          builds.append({"device": device, "stock_version": config["stock"]["version"],
+                         "stock_recovery_sha256": config["stock"]["recovery"],
+                         "zip": package.name, "zip_sha256": hashlib.sha256(package.read_bytes()).hexdigest(),
+                         "image": image, "image_bytes": len(data), "image_sha256": hashlib.sha256(data).hexdigest()})
+          report = {"repository": os.environ["GITHUB_REPOSITORY"], "commit": os.environ["GITHUB_SHA"],
+                    "tag": os.environ["GITHUB_REF_NAME"],
+                    "workflow": f"https://github.com/{os.environ['GITHUB_REPOSITORY']}/actions/runs/{os.environ['GITHUB_RUN_ID']}",
+                    "builds": builds}
+          (root / "PROVENANCE.json").write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
+          PY
+      - name: Publish the aurora release
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
-          zips=()
-          for config in devices/*.toml; do
-            device=$(basename "$config" .toml)
-            model=$(python3 -c 'import sys, tomllib; print(tomllib.load(open(sys.argv[1], "rb"))["device"]["model"])' "$config")
-            zip=$(ls images/skyward-"$GITHUB_REF_NAME"-"$device"-*.zip)
-            zips+=("$zip#$model ($device)")
-          done
-          gh release create "$GITHUB_REF_NAME" --title "$GITHUB_REF_NAME" --generate-notes "${zips[@]}" images/SHA256SUMS
+          zip=(images/skyward-"$GITHUB_REF_NAME"-aurora-*.zip)
+          test "${#zip[@]}" = 1
+          test -s "${zip[0]}"
+          gh release create "$GITHUB_REF_NAME" --verify-tag --latest=false \
+            --title "add Xiaomi 14Ultra（aurora）support" \
+            --notes-file .github/releases/aurora.md \
+            "${zip[0]}#Xiaomi 14 Ultra (aurora)" images/SHA256SUMS images/PROVENANCE.json

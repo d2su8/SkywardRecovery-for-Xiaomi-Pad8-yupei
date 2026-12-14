@@ -6,6 +6,8 @@
 
 Skyward 是使用 Rust 编写的 recovery，从零开始编写。
 
+**国行小米 14 Ultra（aurora）适配分支** · [下载镜像](https://github.com/d2su8/SkywardRecovery-for-Xiaomi-Pad8-yupei/releases/tag/v0.6.1-aurora.r1)
+
 <p align="center">
   <img src="assets/home.png" width="30%" alt="首页">
   <img src="assets/settings-dark.png" width="30%" alt="深色模式下的设置">
@@ -111,6 +113,7 @@ Skyward 在 `/metadata/skyward/access.json` 中保存加盐的 scrypt 校验值�
 | 小米 13 Ultra | `ishtar` | OS3.0.308.0.WMACNXM（Android 16） |
 | REDMI K60 Pro | `socrates` | OS4.0.0.24.XMKCNXM（Android 17） |
 | 小米 15 Pro | `haotian` | OS3.0.309.0.WOBCNXM（Android 16） |
+| 小米 14 Ultra | `aurora` | OS4.0.2.0.XNACNXM（Android 17） |
 
 ### 🚧 施工中
 
@@ -122,7 +125,6 @@ Skyward 在 `/metadata/skyward/access.json` 中保存加盐的 scrypt 校验值�
 | 🚧 小米 13 Pro | `nuwa` | OS3.0.312.0.WMBCNXM（Android 16） |
 | 🚧 小米 14 | `houji` | OS4.0.2.0.XNCCNXM（Android 17） |
 | 🚧 小米 14 Pro | `shennong` | OS3.0.309.0.WNBCNXM（Android 16） |
-| 🚧 小米 14 Ultra | `aurora` | OS4.0.2.0.XNACNXM（Android 17） |
 | 🚧 小米 15 | `dada` | OS4.0.4.0.XOCCNXM（Android 17） |
 | 🚧 小米 15 Ultra | `xuanyuan` | OS3.0.314.0.WOACNXM（Android 16） |
 | 🚧 小米 17 | `pudding` | OS4.0.4.0.XPCCNXM（Android 17） |
@@ -139,15 +141,15 @@ Skyward 在 `/metadata/skyward/access.json` 中保存加盐的 scrypt 校验值�
 
 ## 安装 Skyward
 
-Skyward 需要已解锁的 bootloader。从 [Releases](https://github.com/kirklin/skyward/releases) 下载对应机型的 zip，每个文件都标有机型和代号，例如 Xiaomi 17 Ultra (nezha)。使用 `SHA256SUMS` 核对并解压之后，在手机处于 fastboot 模式的时候，把其中的镜像刷入当前运行槽位的 recovery 分区：
+本分支仅发布国行小米 14 Ultra（`aurora`）镜像。先确认 bootloader 已解锁，备份数据和原厂 recovery。从 [Releases](https://github.com/d2su8/SkywardRecovery-for-Xiaomi-Pad8-yupei/releases/tag/v0.6.1-aurora.r1) 下载对应 ZIP，用 `SHA256SUMS` 校验并解压，在 fastboot 模式下将镜像刷入当前槽位的 recovery 分区。
 
 ```sh
-unzip skyward-v0.6.1-nezha-OS4.0.4.0.XPACNXM.zip
-fastboot flash recovery skyward-v0.6.1-nezha-OS4.0.4.0.XPACNXM.img
+unzip skyward-v0.6.1-aurora.r1-aurora-OS4.0.2.0.XNACNXM.zip
+fastboot flash recovery skyward-v0.6.1-aurora.r1-aurora-OS4.0.2.0.XNACNXM.img
 fastboot reboot recovery
 ```
 
-之后连接 WLAN，就可以在“设置”的“Skyward 更新”页面更新到最新版本，也可以在 Skyward 自己的“安装”页面安装解压出来的新版镜像。打开 **自动重新刷入 Skyward** 之后，系统更新或者刷机包覆盖 recovery 分区的时候，Skyward 会重新刷回这些分区。
+Recovery 启动密码独立于 Android 锁屏密码。锁记录读取失败时会继续启动以便救援。内置更新指向上游，请从本仓库手动更新，以保留机型适配和启动锁。
 
 Skyward 中的 adb 是 root shell，手机上无需授权：进入 Recovery 后，任何人拿到手机和数据线都能访问其中的存储。在“设置”中关闭 **adb 调试** 之后，adb 不再开启，重新启动后仍然保持关闭，直到再次开启；`adb sideload`、文件传输和 fastboot 在关闭之后照常使用。
 
@@ -188,21 +190,21 @@ RUSTFLAGS="-C target-feature=+crt-static" cargo ndk -t arm64-v8a --platform 30 b
 打包工具从小米服务器上这个版本的完整更新包中取出原厂 recovery 分区，只读取这个分区所在的部分，并且按照设备配置文件核对 SHA-256：
 
 ```sh
-target/release/skyward-pack stock --config devices/nezha.toml --out target/stock/nezha/recovery.img
+target/release/skyward-pack stock --config devices/aurora.toml --out target/stock/aurora/recovery.img
 ```
 
 然后在它的基础上构建镜像：
 
 ```sh
 target/release/skyward-pack recovery \
-  --stock target/stock/nezha/recovery.img \
+  --stock target/stock/aurora/recovery.img \
   --binary target/aarch64-linux-android/release/skyward \
   --system-init target/system-init/aarch64-linux-android/release/system-init \
-  --config devices/nezha.toml \
+  --config devices/aurora.toml \
   --font resources/fonts/MiSansVF.ttf \
   --mono resources/fonts/KirkMono-Regular.ttf \
   --mono-license resources/fonts/KirkMono-OFL.txt \
-  --out target/skyward-nezha.img
+  --out target/skyward-aurora.img
 ```
 
 测试和代码检查在电脑上运行；只在手机上运行的代码按照手机目标检查：

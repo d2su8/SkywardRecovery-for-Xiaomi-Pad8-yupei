@@ -6,6 +6,8 @@ English | [简体中文](README.zh-CN.md)
 
 Skyward is a recovery written in Rust, from scratch.
 
+**Xiaomi 14 Ultra (aurora), China build** · [Download](https://github.com/d2su8/SkywardRecovery-for-Xiaomi-Pad8-yupei/releases/tag/v0.6.1-aurora.r1)
+
 <p align="center">
   <img src="assets/home.png" width="30%" alt="Home">
   <img src="assets/settings-dark.png" width="30%" alt="Settings in dark mode">
@@ -150,6 +152,7 @@ waits to be merged, super and the logical partitions in it are not flashed.
 | Xiaomi 13 Ultra | `ishtar` | OS3.0.308.0.WMACNXM (Android 16) |
 | REDMI K60 Pro | `socrates` | OS4.0.0.24.XMKCNXM (Android 17) |
 | Xiaomi 15 Pro | `haotian` | OS3.0.309.0.WOBCNXM (Android 16) |
+| Xiaomi 14 Ultra | `aurora` | OS4.0.2.0.XNACNXM (Android 17) |
 
 ### 🚧 Under construction
 
@@ -166,7 +169,6 @@ not been verified.
 | 🚧 Xiaomi 13 Pro | `nuwa` | OS3.0.312.0.WMBCNXM (Android 16) |
 | 🚧 Xiaomi 14 | `houji` | OS4.0.2.0.XNCCNXM (Android 17) |
 | 🚧 Xiaomi 14 Pro | `shennong` | OS3.0.309.0.WNBCNXM (Android 16) |
-| 🚧 Xiaomi 14 Ultra | `aurora` | OS4.0.2.0.XNACNXM (Android 17) |
 | 🚧 Xiaomi 15 | `dada` | OS4.0.4.0.XOCCNXM (Android 17) |
 | 🚧 Xiaomi 15 Ultra | `xuanyuan` | OS3.0.314.0.WOACNXM (Android 16) |
 | 🚧 Xiaomi 17 | `pudding` | OS4.0.4.0.XPCCNXM (Android 17) |
@@ -183,22 +185,15 @@ not been verified.
 
 ## Installing Skyward
 
-Skyward needs an unlocked bootloader. Download the zip for your phone from
-[Releases](https://github.com/kirklin/skyward/releases), where each shows as the
-phone's model and codename, such as Xiaomi 17 Ultra (nezha). Check it against
-`SHA256SUMS`, unzip it, and flash the image inside to the recovery partition of
-the slot the phone runs from, with the phone in fastboot mode:
+This branch ships only the Xiaomi 14 Ultra (China, `aurora`) image. Check that the bootloader is unlocked and back up your data and stock recovery. Download the [release ZIP](https://github.com/d2su8/SkywardRecovery-for-Xiaomi-Pad8-yupei/releases/tag/v0.6.1-aurora.r1), verify it against `SHA256SUMS`, extract it and flash the image to the current slot in fastboot mode.
 
 ```sh
-unzip skyward-v0.6.1-nezha-OS4.0.4.0.XPACNXM.zip
-fastboot flash recovery skyward-v0.6.1-nezha-OS4.0.4.0.XPACNXM.img
+unzip skyward-v0.6.1-aurora.r1-aurora-OS4.0.2.0.XNACNXM.zip
+fastboot flash recovery skyward-v0.6.1-aurora.r1-aurora-OS4.0.2.0.XNACNXM.img
 fastboot reboot recovery
 ```
 
-Afterwards Skyward updates itself over Wi-Fi from its newest release, on the
-Skyward update page in Settings; a newer image, unzipped, also installs from its own
-Install page. With **Flash Skyward again** on, a system update or zip that writes
-over the recovery partitions gets Skyward back in them.
+The optional recovery lock is separate from Android’s screen lock. Recovery continues startup if the lock record cannot be read, to allow repairs. The built-in updater tracks upstream. Use this fork’s aurora releases to retain the device changes and lock.
 
 adb in Skyward is a root shell that needs no authorization on the phone: anyone
 with the phone and a cable can reach its storage once recovery opens. **adb
@@ -281,21 +276,21 @@ package on Xiaomi's server, reading only the part of the package the partition i
 in, and checks its SHA-256 against the device file:
 
 ```sh
-target/release/skyward-pack stock --config devices/nezha.toml --out target/stock/nezha/recovery.img
+target/release/skyward-pack stock --config devices/aurora.toml --out target/stock/aurora/recovery.img
 ```
 
 Then it builds the image on top of it:
 
 ```sh
 target/release/skyward-pack recovery \
-  --stock target/stock/nezha/recovery.img \
+  --stock target/stock/aurora/recovery.img \
   --binary target/aarch64-linux-android/release/skyward \
   --system-init target/system-init/aarch64-linux-android/release/system-init \
-  --config devices/nezha.toml \
+  --config devices/aurora.toml \
   --font resources/fonts/MiSansVF.ttf \
   --mono resources/fonts/KirkMono-Regular.ttf \
   --mono-license resources/fonts/KirkMono-OFL.txt \
-  --out target/skyward-nezha.img
+  --out target/skyward-aurora.img
 ```
 
 Tests and lints run on the computer; what runs only on the phone is linted for it:
