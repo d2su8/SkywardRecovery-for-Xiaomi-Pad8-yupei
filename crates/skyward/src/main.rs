@@ -598,6 +598,7 @@ fn bring_up(cfg: &DeviceConfig, slot: skyward_vab::Slot, found: Result<keys::Fou
     let mut registering: Vec<String> = programs().flat_map(|s| s.ready_service.iter().chain(&s.registers).cloned()).collect();
     if found.as_deref().is_ok_and(keys::serves_elements) {
         registering.push(skyward_omapi::SERVICE.to_string());
+        registering.push(skyward_binder::suspend::SERVICE.to_string());
     }
     registering.extend(cfg.wlan.iter().map(|w| w.service.clone()));
     // A program may register more than the recovery waits for, as the

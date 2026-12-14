@@ -3,6 +3,8 @@ pub mod parcel;
 pub mod serve;
 pub mod service;
 pub mod status;
+#[cfg(any(target_os = "android", test))]
+pub mod suspend;
 
 #[cfg(target_os = "android")]
 pub mod driver;

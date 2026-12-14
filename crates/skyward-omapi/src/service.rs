@@ -590,6 +590,7 @@ pub fn start() -> Result<Vec<String>> {
             })
             .context("start a thread to take the secure element service's calls")?;
     }
+    skyward_binder::suspend::register(&binder, &objects)?;
     let prefix = format!("{}/", element::INTERFACE);
     let mut names: Vec<String> = skyward_binder::service::names(&binder)?.into_iter().filter_map(|name| name.strip_prefix(&prefix).map(str::to_string)).collect();
     names.sort_by_key(|name| (!name.starts_with(EMBEDDED), name.clone()));

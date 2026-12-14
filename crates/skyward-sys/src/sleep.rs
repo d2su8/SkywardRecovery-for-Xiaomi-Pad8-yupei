@@ -165,14 +165,16 @@ fn sleep(allowed: impl Fn() -> bool) -> Option<Slept> {
         Ok(count) => count,
         Err(e) => return Some(Slept::Refused(format!("read {WAKEUP_COUNT}: {e}"))),
     };
-    if !allowed() {
-        return None;
-    }
-    if let Err(e) = fs::write(WAKEUP_COUNT, count.trim()) {
-        return Some(Slept::Refused(format!("a wakeup event came as the phone was to sleep: {e}")));
-    }
-    Some(match fs::write(STATE, "mem") {
-        Ok(()) => Slept::Woke,
-        Err(e) => Slept::Refused(format!("the kernel would not suspend: {e}")),
+    crate::wake::while_idle(|| {
+        if !allowed() {
+            return None;
+        }
+        if let Err(e) = fs::write(WAKEUP_COUNT, count.trim()) {
+            return Some(Slept::Refused(format!("a wakeup event came as the phone was to sleep: {e}")));
+        }
+        Some(match fs::write(STATE, "mem") {
+            Ok(()) => Slept::Woke,
+            Err(e) => Slept::Refused(format!("the kernel would not suspend: {e}")),
+        })
     })
 }
